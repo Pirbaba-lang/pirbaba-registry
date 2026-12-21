@@ -1,0 +1,221 @@
+use std;
+// publish.prr — one-command maintainer publish (depth16).
+// Run from the registry root:
+//   pirbaba build scripts/publish.prr /tmp/publish
+//   /tmp/publish <package-dir> [--dry-run] [--push]
+//                [--message "publish name version"]
+// Steps: pirbaba publish --registry <root> (in package dir),
+// regenerate static tree + web UI, --check validation, then
+// git add/commit/push only with --push. --dry-run prints the
+// plan, runs --check + git status, changes nothing.
+// PIRBABA env overrides the compiler binary (default pirbaba).
+// Signing: PIRBABA_ED25519_SEED env is inherited by publish.
+
+fn s_new(t: &str) -> String {
+  let mut s: String = string_new();
+  let i: i64 = string_init(&mut s);
+  let p: bool = string_push_str(&mut s, t);
+  return s;
+}
+fn s_clone(a: &String) -> String {
+  let mut s: String = string_new();
+  let i: i64 = string_init(&mut s);
+  let mut j: i64 = 0;
+  while j < string_len(a) {
+    let p: bool = string_push_byte(&mut s, string_byte_at(a, j));
+    j = j + 1;
+  }
+  return s;
+}
+fn s_cat(a: &String, b: &str) -> String {
+  let mut s: String = s_clone(a);
+  let p: bool = string_push_str(&mut s, b);
+  return s;
+}
+fn nul_clone(path: &String) -> String {
+  let mut c: String = s_clone(path);
+  let p: bool = string_push_byte(&mut c, 0);
+  let t: i64 = string_truncate(&mut c, string_len(path));
+  return c;
+}
+fn cwd() -> String {
+  let mut buf: String = string_new();
+  let bi: i64 = string_init(&mut buf);
+  let mut j: i64 = 0;
+  while j < 4096 {
+    let p: bool = string_push_byte(&mut buf, 0);
+    j = j + 1;
+  }
+  let mut r: i64 = 0;
+  unsafe { r = syscall(79, string_data_ptr(&buf), 4096, 0); }
+  let mut n: i64 = 0;
+  let mut go: i64 = 1;
+  while go == 1 {
+    if n >= 4096 { go = 0; }
+    if go == 1 {
+      if string_byte_at(&buf, n) == 0 { go = 0; }
+      if go == 1 { n = n + 1; }
+    }
+  }
+  let t: i64 = string_truncate(&mut buf, n);
+  return buf;
+}
+fn chdir_to(path: &String) -> i64 {
+  let c: String = nul_clone(path);
+  let mut r: i64 = 0;
+  unsafe { r = syscall(80, string_data_ptr(&c), 0, 0); }
+  return r;
+}
+// Run prog with args, echo output, return exit code.
+fn args_new() -> Vec<String> {
+  let mut a: Vec<String> = vec_new::<String>();
+  let i: i64 = vec_init(&mut a);
+  return a;
+}
+fn arg_str(a: &mut Vec<String>, t: &str) -> i64 {
+  let mut x: String = s_new(t);
+  return vec_push_ref(a, &mut x);
+}
+fn arg_string(a: &mut Vec<String>, s: &String) -> i64 {
+  let mut x: String = s_clone(s);
+  return vec_push_ref(a, &mut x);
+}
+fn run_cmd(prog: &String, args: &Vec<String>) -> i64 {
+  let mut out: String = string_new();
+  let oi: i64 = string_init(&mut out);
+  let pc: String = nul_clone(prog);
+  let r: Result<i64, i64> = process_run(string_as_str(&pc), args, &mut out);
+  let q: i64 = print_string(&out);
+  match r { Ok(v) => { return v; } Err(e) => { return e; } }
+}
+fn check_step(name: &str, rc: i64) -> i64 {
+  if rc != 0 {
+    eprint("publish FAILED at step: ");
+    eprintln(name);
+  }
+  return rc;
+}
+fn main() -> i64 {
+  let mut pkg: String = s_new("");
+  let mut msg: String = s_new("publish package");
+  let mut dry: i64 = 0;
+  let mut push: i64 = 0;
+  let mut i: i64 = 1;
+  while i < args_count() {
+    let mut a: String = string_new();
+    let ai: i64 = string_init(&mut a);
+    let ok: bool = arg_copy(i, &mut a);
+    if string_eq_str(&a, "--dry-run") { dry = 1; }
+    if string_eq_str(&a, "--push") { push = 1; }
+    if string_eq_str(&a, "--message") {
+      i = i + 1;
+      let mut m: String = string_new();
+      let mi: i64 = string_init(&mut m);
+      let ok2: bool = arg_copy(i, &mut m);
+      msg = m;
+    }
+    if string_eq_str(&a, "--dry-run") == false {
+      if string_eq_str(&a, "--push") == false {
+        if string_eq_str(&a, "--message") == false {
+          if string_len(&pkg) == 0 { pkg = a; }
+        }
+      }
+    }
+    i = i + 1;
+  }
+  if string_len(&pkg) == 0 {
+    eprintln("usage: publish <package-dir> [--dry-run] [--push] [--message <msg>]");
+    return 2;
+  }
+  let root: String = cwd();
+  let mut pirbaba: String = s_new("pirbaba");
+  let mut envv: String = string_new();
+  let ei: i64 = string_init(&mut envv);
+  if env_get("PIRBABA", &mut envv) {
+    if string_len(&envv) > 0 { pirbaba = envv; }
+  }
+  print("registry root: ");
+  let q1: i64 = print_string(&root);
+  println("");
+  print("package dir:   ");
+  let q2: i64 = print_string(&pkg);
+  println("");
+  let bs: String = s_new("/tmp/pirbaba-registry-build_static");
+  let src: String = s_cat(&root, "/scripts/build_static.prr");
+  let git: String = s_new("git");
+  if dry == 1 {
+    println("dry-run: would publish, regenerate, --check, then git add/commit/push only with --push");
+    let mut a: Vec<String> = args_new();
+    let x1: i64 = arg_str(&mut a, "build");
+    let x2: i64 = arg_string(&mut a, &src);
+    let x3: i64 = arg_string(&mut a, &bs);
+    let rc1: i64 = run_cmd(&pirbaba, &a);
+    if check_step("build build_static", rc1) != 0 { return 1; }
+    let mut b: Vec<String> = args_new();
+    let y1: i64 = arg_str(&mut b, "--check");
+    let y2: i64 = arg_string(&mut b, &root);
+    let rc2: i64 = run_cmd(&bs, &b);
+    if check_step("--check", rc2) != 0 { return 1; }
+    let mut c: Vec<String> = args_new();
+    let z1: i64 = arg_str(&mut c, "status");
+    let z2: i64 = arg_str(&mut c, "--short");
+    let rc3: i64 = run_cmd(&git, &c);
+    println("dry-run ok (nothing changed)");
+    return 0;
+  }
+  // 1. publish into this registry (run inside package dir).
+  let cd1: i64 = chdir_to(&pkg);
+  if cd1 != 0 {
+    eprintln("publish FAILED: cannot enter package dir");
+    return 1;
+  }
+  let mut a: Vec<String> = args_new();
+  let x1: i64 = arg_str(&mut a, "publish");
+  let x2: i64 = arg_str(&mut a, "--registry");
+  let x3: i64 = arg_string(&mut a, &root);
+  let rc1: i64 = run_cmd(&pirbaba, &a);
+  let cd2: i64 = chdir_to(&root);
+  if check_step("pirbaba publish", rc1) != 0 { return 1; }
+  // 2. regenerate + validate.
+  let mut b: Vec<String> = args_new();
+  let y1: i64 = arg_str(&mut b, "build");
+  let y2: i64 = arg_string(&mut b, &src);
+  let y3: i64 = arg_string(&mut b, &bs);
+  let rc2: i64 = run_cmd(&pirbaba, &b);
+  if check_step("build build_static", rc2) != 0 { return 1; }
+  let mut c: Vec<String> = args_new();
+  let z1: i64 = arg_string(&mut c, &root);
+  let rc3: i64 = run_cmd(&bs, &c);
+  if check_step("regenerate", rc3) != 0 { return 1; }
+  let mut d: Vec<String> = args_new();
+  let w1: i64 = arg_str(&mut d, "--check");
+  let w2: i64 = arg_string(&mut d, &root);
+  let rc4: i64 = run_cmd(&bs, &d);
+  if check_step("--check", rc4) != 0 { return 1; }
+  // 3. git.
+  let mut e: Vec<String> = args_new();
+  let v1: i64 = arg_str(&mut e, "status");
+  let v2: i64 = arg_str(&mut e, "--short");
+  let rc5: i64 = run_cmd(&git, &e);
+  if push == 0 {
+    println("next: git add -A && git commit && git push   (or re-run with --push)");
+    return 0;
+  }
+  let mut f: Vec<String> = args_new();
+  let u1: i64 = arg_str(&mut f, "add");
+  let u2: i64 = arg_str(&mut f, "-A");
+  let rc6: i64 = run_cmd(&git, &f);
+  if check_step("git add", rc6) != 0 { return 1; }
+  let mut g: Vec<String> = args_new();
+  let t1: i64 = arg_str(&mut g, "commit");
+  let t2: i64 = arg_str(&mut g, "-m");
+  let t3: i64 = arg_string(&mut g, &msg);
+  let rc7: i64 = run_cmd(&git, &g);
+  if check_step("git commit", rc7) != 0 { return 1; }
+  let mut h: Vec<String> = args_new();
+  let s1: i64 = arg_str(&mut h, "push");
+  let rc8: i64 = run_cmd(&git, &h);
+  if check_step("git push", rc8) != 0 { return 1; }
+  println("pushed; GitHub Pages redeploys https://pirbaba-lang.github.io/pirbaba-registry");
+  return 0;
+}

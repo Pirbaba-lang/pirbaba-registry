@@ -1,0 +1,35 @@
+name: registry-check
+# Integrity gate for the static registry (depth16). Released
+# Pirbaba 0.11.0 cannot compile scripts/build_static.prr (std
+# fs/string APIs are newer), so CI builds the compiler from
+# pirbaba-lang main (seed assembly -> stage1) and uses it to
+# validate + regenerate this registry. Any drift fails.
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Pirbaba compiler from main
+        run: |
+          git clone --depth 1 https://github.com/Pirbaba-lang/pirbaba-lang /tmp/pirbaba-lang
+          cd /tmp/pirbaba-lang && make compiler
+          ./pirbaba version
+      - name: Build registry tooling
+        env:
+          PIRBABA_HOME: /tmp/pirbaba-lang
+        run: |
+          /tmp/pirbaba-lang/pirbaba build scripts/build_static.prr /tmp/build_static
+          /tmp/pirbaba-lang/pirbaba build scripts/publish.prr /tmp/publish
+      - name: Validate registry (--check)
+        run: /tmp/build_static --check .
+      - name: Regenerated tree must be clean
+        run: |
+          /tmp/build_static .
+          rm -rf .pirbaba-cache
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+      - name: No Python
+        run: test -z "$(find . -path ./.git -prune -o -name '*.py' -print)"

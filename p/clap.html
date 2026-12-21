@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>clap — pirbaba-registry</title><style>body{font-family:system-ui,sans-serif;margin:0;background:#f4f7f5;color:#14201a}header{background:#006a4e;color:#fff;padding:28px 20px;background-image:repeating-conic-gradient(#ffffff22 0 25%,transparent 0 50%);background-size:16px 16px}header h1{margin:0;font-size:30px}header p{opacity:.92}.wrap{max-width:960px;margin:0 auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}.card{background:#fff;border:1px solid #d8e2dc;border-radius:10px;padding:16px}.card h2{margin:0 0 6px}.badge{display:inline-block;background:#e3f2ea;color:#006a4e;border-radius:20px;padding:2px 10px;font-size:12px;margin-right:6px}.yank{background:#fbe3e3;color:#8a1f1f}code,pre{background:#10231b;color:#d7f5e4;border-radius:8px}code{padding:2px 6px}pre{padding:14px;overflow:auto;white-space:pre-wrap}input{width:100%;padding:12px;font-size:16px;border:1px solid #b9ccc2;border-radius:8px;margin:16px 0}table{border-collapse:collapse;width:100%;background:#fff}td,th{border:1px solid #d8e2dc;padding:8px;text-align:left;font-size:14px;word-break:break-all}a{color:#006a4e}</style></head><body><header><h1>clap 0.5.0</h1><p>clap 4 CLI argument parser clone in Pirbaba; trilingual API</p></header><div class="wrap"><p><a href="../index.html">← All packages / সব প্যাকেজ</a></p><h2>Install / ইনস্টল</h2><pre>export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
+pirbaba add clap@0.5.0
+pirbaba fetch</pre><p>License / লাইসেন্স: MIT<br>Owners / মালিক: turjaun985123<br><a href="../index/clap">index</a> · <a href="../owners/clap">owners</a></p><h2>Versions / সংস্করণ</h2><table><tr><th>version</th><th>yanked</th><th>checksum</th><th>signature</th><th>meta</th></tr>
+<tr><td>0.5.0</td><td>no</td><td>sha256:fbf290a5b241dea8fe7cbbc23bcb65e531b6f09a199008db931798c5648d3981</td><td>unsigned</td><td><a href="../packages/clap/0.5.0/meta">meta</a></td></tr>
+</table><h2>README (excerpt)</h2><pre># pirbaba-clap
+
+A clone of [clap](https://github.com/clap-rs/clap) (the Rust CLI
+argument parser, v4.6) written in [Pirbaba](https://github.com/Pirbaba-lang/pirbaba-lang).
+Behaviour / API-shape copy with attribution; no Rust source copied.
+This repo also dogfoods Pirbaba: every compiler/std problem hit is
+logged in [docs/PIRBABA_PROBLEMS.md](docs/PIRBABA_PROBLEMS.md) and
+forwarded to the Pirbaba creator chat.
+
+**Status: Step 5 (package 0.5.0) — exactness beyond measured
+trees (committed harness 75/75 byte-identical), upstream
+dynamic-completion protocol, derive depth, OsString residue,
+value_parser! macro, sequence-width opt-in, registry publish,
+on top of Steps 1+2+3+4.** This is not full clap parity. See [docs/PARITY.md](docs/PARITY.md) for the honest
+DONE / PARTIAL / MISSING matrix and
+[docs/DERIVE_DESIGN.md](docs/DERIVE_DESIGN.md) for the derive
+story.
+
+## Quickstart (English)
+
+The library is usable end to end in English Pirbaba. Owned-string
+out-params use `_string`-suffixed variants (`get_one_string`)
+because Pirbaba has no method overloads and `String` / `nijlekha`
+/ `নিজলেখা` are distinct structs (CL12 in the problems log).
+
+```pirbaba
+use std;
+use clap;
+
+fn main() -&gt; i64 {
+  let mut cmd: Command = Command::new(&quot;demo&quot;)
+    .version(&quot;0.1.0&quot;)
+    .author(&quot;Pirbaba contributors&quot;)
+    .about(&quot;Simple program to greet a person&quot;);
+  let mut name: Arg = cmd.arg_new(&quot;name&quot;)
+    .short(&quot;n&quot;).long(&quot;name&quot;).value_name(&quot;NAME&quot;)
+    .help(&quot;Name of the person to greet&quot;).</pre></div></body></html>

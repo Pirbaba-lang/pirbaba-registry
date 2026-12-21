@@ -8,3 +8,6 @@ search/** linguist-detectable=false
 gui/** linguist-detectable=false
 gui_win32/** linguist-detectable=false
 gui_cocoa/** linguist-detectable=false
+p/** linguist-detectable=false
+clap/** linguist-detectable=false
+index.html linguist-detectable=false

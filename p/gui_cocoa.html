@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>gui_cocoa — pirbaba-registry</title><style>body{font-family:system-ui,sans-serif;margin:0;background:#f4f7f5;color:#14201a}header{background:#006a4e;color:#fff;padding:28px 20px;background-image:repeating-conic-gradient(#ffffff22 0 25%,transparent 0 50%);background-size:16px 16px}header h1{margin:0;font-size:30px}header p{opacity:.92}.wrap{max-width:960px;margin:0 auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}.card{background:#fff;border:1px solid #d8e2dc;border-radius:10px;padding:16px}.card h2{margin:0 0 6px}.badge{display:inline-block;background:#e3f2ea;color:#006a4e;border-radius:20px;padding:2px 10px;font-size:12px;margin-right:6px}.yank{background:#fbe3e3;color:#8a1f1f}code,pre{background:#10231b;color:#d7f5e4;border-radius:8px}code{padding:2px 6px}pre{padding:14px;overflow:auto;white-space:pre-wrap}input{width:100%;padding:12px;font-size:16px;border:1px solid #b9ccc2;border-radius:8px;margin:16px 0}table{border-collapse:collapse;width:100%;background:#fff}td,th{border:1px solid #d8e2dc;padding:8px;text-align:left;font-size:14px;word-break:break-all}a{color:#006a4e}</style></head><body><header><h1>gui_cocoa 0.14.3 <span class="badge">✓ signed / স্বাক্ষরিত</span></h1><p>Pirbaba GUI macOS (Cocoa) window backend, subset target</p></header><div class="wrap"><p><a href="../index.html">← All packages / সব প্যাকেজ</a></p><h2>Install / ইনস্টল</h2><pre>export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry
+pirbaba add gui_cocoa@0.14.3
+pirbaba fetch</pre><p>License / লাইসেন্স: MIT<br><a href="../index/gui_cocoa">index</a> · <a href="../owners/gui_cocoa">owners</a></p><h2>Versions / সংস্করণ</h2><table><tr><th>version</th><th>yanked</th><th>checksum</th><th>signature</th><th>meta</th></tr>
+<tr><td>0.14.0</td><td>no</td><td>sha256:aa2769008391acd117825ff8761d12732405e03a562ee72c2c8f461983d5dcc9</td><td>unsigned</td><td><a href="../packages/gui_cocoa/0.14.0/meta">meta</a></td></tr>
+<tr><td>0.14.1</td><td>no</td><td>sha256:e7d20969e805e368dae6b4cd64f096ed431de59751c72d574ae38915213027e3</td><td>unsigned</td><td><a href="../packages/gui_cocoa/0.14.1/meta">meta</a></td></tr>
+<tr><td>0.14.2</td><td>no</td><td>sha256:1ba28c42320a182ff6bd0b4c8208aee0dcdeefc3ada04955623f32c89e88e8e2</td><td>unsigned</td><td><a href="../packages/gui_cocoa/0.14.2/meta">meta</a></td></tr>
+<tr><td>0.14.3</td><td>no</td><td>sha256:b726b12b3ade012c5e68b4d00c45dac4637ae6e232e320c6abccda1fd2c5ebc7</td><td>ed25519:e331d60d5b798deeb11de1b02d59dabb764071918b9af15bc8330dffea8ab709:ff1ce031714fc01d5cae52b4f612724b06883e2bfaf1c968bcdd517bdfb44b8bf85406c266e832c567221e62e80bf189f46350a456f8facdbf8127cb891de006</td><td><a href="../packages/gui_cocoa/0.14.3/meta">meta</a></td></tr>
+</table><h2>README (excerpt)</h2><pre># gui_cocoa — Pirbaba GUI macOS backend
+
+Subset-target Cocoa window backend for the Pirbaba GUI library:
+window/present/poll, clipboard, IME, timer, cursor/title,
+letterbox scaling, Retina scale, native NSMenu menus,
+NSDragging drag-and-drop. 46 public functions per language,
+trilingual English = Bangla = Banglish 1:1:1, same event kinds
+as Linux `gui` (0–17).
+
+## Install (registry in the pirbaba-gui repo)
+
+There is no public Pirbaba registry server yet. The published
+packages live in the `registry/` directory of
+&lt;https://github.com/Pirbaba-lang/pirbaba-gui&gt;; clone it and point
+the compiler at that directory:
+
+```sh
+git clone https://github.com/Pirbaba-lang/pirbaba-gui
+export PIRBABA_REGISTRY=&quot;$PWD/pirbaba-gui/registry&quot;
+pirbaba add gui_cocoa@0.14.2
+pirbaba fetch
+pirbaba build --target macos main.prr app
+```
+
+```pirbaba
+use gui_cocoa;
+```
+
+Honest limits: source package (no prebuilt `.prlib` yet — see
+`docs/PUBLISHING.md` in the repo for the compiler blockers),
+unsigned, host-stub proven only; real macOS run unverified,
+IME candidate rect blocked on subset struct/f64 signatures.
+MIT licence.
+</pre></div></body></html>
