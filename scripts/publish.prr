@@ -38,7 +38,7 @@ fn nul_clone(path: &String) -> String {
   let t: i64 = string_truncate(&mut c, string_len(path));
   return c;
 }
-fn cwd() -> String {
+fn current_dir() -> String {
   let mut buf: String = string_new();
   let bi: i64 = string_init(&mut buf);
   let mut j: i64 = 0;
@@ -127,7 +127,7 @@ fn main() -> i64 {
     eprintln("usage: publish <package-dir> [--dry-run] [--push] [--message <msg>]");
     return 2;
   }
-  let root: String = cwd();
+  let root: String = current_dir();
   let mut pirbaba: String = s_new("pirbaba");
   let mut envv: String = string_new();
   let ei: i64 = string_init(&mut envv);

@@ -808,7 +808,7 @@ fn rotr32(x: i64, n: i64) -> i64 {
   let low: i64 = x & ((1 << n) - 1);
   return ((low << (32 - n)) | (x >> n)) & 4294967295;
 }
-fn sha256_hex(data: &String) -> String {
+fn reg_sha256_hex(data: &String) -> String {
   let mut msg: String = s_clone(data);
   let bitlen: i64 = string_len(data) * 8;
   let p0: bool = string_push_byte(&mut msg, 128);
@@ -939,7 +939,7 @@ fn tree_checksum(vdir: &String, joined: &String) -> String {
     }
     i = i + 1;
   }
-  let hex: String = sha256_hex(&data);
+  let hex: String = reg_sha256_hex(&data);
   let mut out: String = s_new("sha256:");
   let pa2: bool = string_append_range(&mut out, &hex, 0,
     string_len(&hex));
