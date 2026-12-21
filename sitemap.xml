@@ -2,7 +2,12 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://pirbaba-lang.github.io/pirbaba-registry/</loc></url>
 <url><loc>https://pirbaba-lang.github.io/pirbaba-registry/p/clap.html</loc></url>
+<url><loc>https://pirbaba-lang.github.io/pirbaba-registry/docs/clap/</loc></url>
 <url><loc>https://pirbaba-lang.github.io/pirbaba-registry/p/gui.html</loc></url>
+<url><loc>https://pirbaba-lang.github.io/pirbaba-registry/docs/gui/</loc></url>
 <url><loc>https://pirbaba-lang.github.io/pirbaba-registry/p/gui_cocoa.html</loc></url>
+<url><loc>https://pirbaba-lang.github.io/pirbaba-registry/docs/gui_cocoa/</loc></url>
 <url><loc>https://pirbaba-lang.github.io/pirbaba-registry/p/gui_win32.html</loc></url>
+<url><loc>https://pirbaba-lang.github.io/pirbaba-registry/docs/gui_win32/</loc></url>
+<url><loc>https://pirbaba-lang.github.io/pirbaba-registry/docs/</loc></url>
 </urlset>

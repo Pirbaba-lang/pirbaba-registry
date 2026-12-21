@@ -24,6 +24,20 @@ dependencies computed across the registry), metadata sidebar
 links, owners, license, checksums, signatures) — inline SVG
 icons only, no emoji — plus branded
 `404.html`, `favicon.svg`, `sitemap.xml` and `robots.txt`.
+Design tokens and fonts (Hind Siliguri, Space Grotesk,
+JetBrains Mono, OFL, vendored in `assets/fonts/`) are shared
+with the landing site; search is tokenized and ranked with
+`?q=` URL state.
+
+Auto API documentation (docs.rs-style) is generated from each
+package's `src/lib.prr` at `docs/<name>/<version>/` (latest
+version; `docs/<name>/` redirects there, `docs/` is a global
+symbol search): every function, method, struct, enum, type
+and constant with exact source signatures and preceding doc
+comments, trilingual aliases grouped only on exact parameter
+pass-through delegation, undocumented symbols marked, and
+documentation coverage counted per package. Package pages
+carry a Documentation tab with the coverage numbers.
 
 ## Consume
 
@@ -48,10 +62,10 @@ local-directory registry too).
 
 | package | latest | licence | description |
 |---|---|---|---|
-| `clap` | 0.7.0 (signed) | MIT | clap 4 CLI argument parser clone in Pirbaba; trilingual API |
-| `gui` | 0.14.3 | MIT | Pirbaba GUI library: native X11/Wayland window, renderer, widgets, Bangla shaping; trilingual API |
-| `gui_win32` | 0.14.3 | MIT | Pirbaba GUI Windows (Win32) window backend, subset target |
-| `gui_cocoa` | 0.14.3 | MIT | Pirbaba GUI macOS (Cocoa) window backend, subset target |
+| `clap` | 0.9.0 (signed) | MIT | clap 4 CLI argument parser clone in Pirbaba; trilingual API |
+| `gui` | 0.14.3 (signed) | MIT | Pirbaba GUI library: native X11/Wayland window, renderer, widgets, Bangla shaping; trilingual API |
+| `gui_win32` | 0.14.3 (signed) | MIT | Pirbaba GUI Windows (Win32) window backend, subset target |
+| `gui_cocoa` | 0.14.3 (signed) | MIT | Pirbaba GUI macOS (Cocoa) window backend, subset target |
 
 `gui` 0.14.0 is **yanked** (candles move-out bug, fixed in
 0.14.1); yanked versions are excluded from new resolution,
