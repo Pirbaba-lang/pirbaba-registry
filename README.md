@@ -98,3 +98,8 @@ take a minute or two after push.
   like a git clone until signing lands.
 - No download counts, accounts, or categories — not
   crates.io.
+- The pirbaba registry client has no proxy support yet
+  (`HTTPS_PROXY` ignored, raw DNS + direct TCP): in a
+  proxy-only network the hosted URL is unreachable from
+  the client — use a local clone there until pirbaba-lang
+  adds CONNECT proxy support.
