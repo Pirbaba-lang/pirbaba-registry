@@ -1,0 +1,387 @@
+# Parity — pirbaba-clap vs clap 4.6.10 (upstream @275db34)
+
+Steps 1–7 are **builder API + validation/typed/introspection +
+completions (AOT + dynamic) + man pages + polish + derive
+codegen (Pirbaba tool, typed-struct form) + exactness pass +
+remaining builder surface + Unicode width + completion/man
+byte-exactness on measured trees + ValueEnum/OsString/macros +
+fresh-generate/man-section/dynamic-protocol exactness +
+derive depth + sequence-width opt-in + custom completers /
+short aliases / external candidates + differential-fuzz
+hardening + lean-import headroom + opt-in Bangla/Banglish
+localization + Pirbaba 0.12 re-pin (`.arg()` restored)**.
+Package 0.7.0 (requires Pirbaba >= 0.12), signed in the
+hosted registry (see Step 7 movement).
+This is still not full clap parity.
+DONE = implemented and covered by a passing test in
+`scripts/run_tests.sh` / `tests/cases`. PARTIAL = subset,
+different API spelling, or implemented without a dedicated test.
+MISSING = not implemented.
+
+Scale check (measured at Step 1): upstream `Command` has 216
+pub fns, `Arg` 134, `ArgMatches` 31. This library covers the
+slice below in one file, `src/lib.prr` (~13,300 lines), plus
+`tools/derive/main.prr` (~5,100 lines).
+
+| Area | Upstream API | Status | Step 1+2 scope / gap |
+|---|---|---|---|
+| Command identity | `Command::new(name)` | DONE | `notun`/`new`; `bin_name` too |
+| Command metadata | `.version()`, `.about()`, `.author()` | DONE | author stored, not rendered in default help (clap 4 default template also omits it); rendered in man AUTHORS |
+| Long metadata | `.long_version()`, `.long_about()`, before/after help | DONE | `--help`/`help` = long mode, `-h` = short; before/after + before/after long tested for long_about/before/after |
+| Adding args | `.arg()`, `.args([...])`, `.mut_arg()` | PARTIAL | `.add_arg(&Arg)` + `arg_new(id)` chaining + bulk `args(&vektor<Arg>)` (bulk untested); `.arg()` restored Step 7 on Pirbaba 0.12 (CL11 fixed); `mut_arg(id)` DONE Step 3 (shared handle, closure form differs) |
+| Subcommands | `.subcommand()`, nesting | DONE | `subcommand(&Command)` + `subcommand_new(name)`; nested dispatch + `help sub` |
+| Parsing entry | `.get_matches()`, `.try_get_matches_from(itr)` | DONE | + `try_get_matches()`; argv[0] = program name |
+| Parsing, rest | `.get_matches_from()`, `*_mut`, `.ignore_errors()`, `.no_binary_name()` | PARTIAL | `get_matches_from`, `ignore_errors`, `no_binary_name` DONE Step 3, tested; Step 6: `clap_get_matches_mut` + `clap_try_get_matches_from_mut` free functions (the only two upstream `*_mut`; handles are already mutable/shared, so honest aliases — CL36 blocks method form), re-parse state tested (same Command twice, count reset, default re-evaluated, help-then-subcommand) |
+| Auto help/version | `-h/--help`, `-V/--version` | DONE | clap-4-style help; long/short help+version split |
+| `help` subcommand | `prog help [sub]` | DONE | + `disable_help_subcommand` tested |
+| Help rendering | `render_help/usage/version` | DONE | + long-help render; English `String` variants (`render_help_string`, …) |
+| Usage strings | auto `[OPTIONS] <ARGS> [COMMAND]` | DONE | required options/groups spelled out; `override_usage` tested |
+| Help wrapping | `wrap_help`, term width | PARTIAL | Step 6 upstream semantics: explicit `term_width` (0 = no wrap) wins and ignores `max_term_width`; else terminal width (stdout/stderr/stdin), else `COLUMNS` strict-usize parse, else 100; max caps terminal/COLUMNS/default, not explicit; term width propagates to subcommands; tested in-binary + shell (COLUMNS end-to-end). Deviation: `COLUMNS=0` = no wrap here, upstream wraps at 0 |
+| help_template / headings / display_order | | DONE | template tokens `{about} {usage} {options} …` tested; `help_heading`/`next_help_heading`; Step 6 display_order upstream-exact: explicit 0 ≠ unset (unset → 999 when auto-assignment disabled/bypassed), args+subcommands share one counter, explicit still consumes a slot, positionals neither get nor consume, alphabetical tie-break (option_sort_key), `clap_next_display_order` reseed/disable (free function, CL36), dynamic candidate order 999 for help/version pseudo-entries; residue: explicit order ≥1000 sorts before help/version here, after upstream |
+| Arg identity | `Arg::new(id)`, `.long()`, `.short()` | DONE | short takes `&lekha` (+ `short_akkhor`) |
+| Arg help | `.help()`, `.value_name()`, `.long_help()`, `.next_line_help()` | PARTIAL | help/value_name tested; long_help/next_line_help implemented |
+| Required | `.required(true)` | DONE | option + positional |
+| Default | `.default_value()` | DONE | `value_source` reports default vs command line vs env |
+| Defaults, rest | `default_values`, `default_missing_value`, `default_value_if`, `*_os` | PARTIAL | `default_values`/`default_value_add` + `default_missing_value` tested; `default_value_if`/`default_value_ifs` DONE Step 3 with packed `"cond=value"` spelling (CL14), tested hit/miss; Step 5: `default_value_os`/`default_values_os` DONE (see OsString row) |
+| Possible values | `value_parser(PossibleValuesParser::new([...]))` | PARTIAL | semantics DONE via `possible_value(v)` per value; spelling differs (upstream has no `Arg::possible_values` in 4.6); Step 4: per-value help/hide/alias/visible-alias + `ignore_case`, raw stored value (Step 7 fuzz: upstream does not canonicalise builder possible values; ValueEnum extraction canonicalises), visible-only lists in help/errors/completions/man, tested |
+| Actions | `Set`, `SetTrue`, `Count`, `Append` | DONE | `action_set/set_true/count/append` + `action(CLAP_ACTION_*)` |
+| Actions, rest | `SetFalse`, `Help*`, `Version` | PARTIAL | `SetFalse` tested (absent→true, present→false); Help/Version actions implemented, untested |
+| Positional | no long/short, `.index(n)` | DONE | auto slot by declaration order; explicit `index` |
+| Lexing forms | `--opt=val`, `--opt val`, `-ovalue`, `-o=val`, combined `-abc`, `--` | DONE | all tested |
+| Negative numbers | `allow_negative_numbers` | PARTIAL | `-5` accepted as a value; setter implemented |
+| Hyphen values | `allow_hyphen_values` | DONE | tested (`--opt --weird`) |
+| `num_args` / ranges | `.num_args(0..=1/1../2)` | PARTIAL | `num_args(n)`, `num_args_range(lo,hi)`, `num_args_min/max/any` spellings (no range literal type); exact-2, 0..=1, min-1 tested |
+| Value delimiter | `value_delimiter(',')` | DONE | tested; takes `&lekha`, first byte is the delimiter |
+| require_equals / last / trailing | | DONE | `require_equals` long form tested; `last(true)` (only after `--`, usage `[-- <NAME>]`) and `trailing_var_arg` (captures flags verbatim) DONE Step 3, tested |
+| Typed value_parser | `value_parser!(u64)`, ranged, bool, PathBuf, custom | PARTIAL | `value_parser_i64/u64/ranged_i64/ranged_u64/f64/bool/boolish/non_empty_string/custom/custom_msg`; ranged-i64, i64-invalid, u64-max, f64, boolish, strict-bool, custom tested; Step 5: `ValueParser` handle + `Arg.value_parser(&vp)` + `value_parser!("i64")`/`value_parser!("ranged_i64",1,10)` macro DONE (string-name form, CL28 blocks type-token form); custom validator is `fn(ptr,len)->i64`, not `fn(&str)->bool` (CL13) |
+| Typed getters | `get_one::<T>` | PARTIAL | `get_one_i64/u64/f64/bool` tested; u64 returns signed-word bit pattern (no u64 type) |
+| ValueEnum | `#[derive(ValueEnum)]` | PARTIAL | Step 4 builder equivalent: `ValueEnum::new(name).variant/variant_help/variant_hide/variant_alias/variant_visible_alias/ignore_case`, `Arg.value_enum(&ve)`, `get_value_enum` (canonical name) + `get_value_enum_index`, tested; no native derive enum type (CL20), Step 6: derive schema `rename_all` (exact CasingStyle set, no screaming_kebab) + per-variant overlay, heck segmentation, defaults canonicalised — see DERIVE_DESIGN; builder variant names stay explicit strings (upstream rename_all is derive-time too) |
+| env | `.env("VAR")` | DONE | CLI > env > default + `value_source == CLAP_SOURCE_ENV` tested; `hide_env_values` implemented |
+| Conflicts / requires / exclusive | | DONE | `conflicts_with(_all)`, `requires(_all)`, `required_unless_present` (+any/all implemented), `exclusive` tested |
+| Arg groups | `ArgGroup` | DONE | new/args/required/multiple/conflicts_with/requires; required, multiple(false), requires tested |
+| Aliases (arg/subcommand) | `alias`, `visible_alias`, … | DONE | parse + visible-alias help tested; canonical subcommand name stored; Step 6 short aliases: `clap_arg_short_alias` / `clap_arg_visible_short_alias` (free functions, CL36) — parse like primary incl. hidden, help suffix visible-short then visible-long, man ignores, dynamic recognises visible only with primary present, AOT per-shell ordering measured in harness |
+| Hide | `hide`, `hide_default_value`, … | PARTIAL | `hide` + hide_default/possible/env implemented |
+| Global args / propagate_version | | DONE | global after subcommand + merged to parent tested; propagate_version tested |
+| arg_required_else_help | | DONE | Step 6: `subcommand_required` split from arg_required_else_help — real MissingSubcommand error (`'<bin>' requires a subcommand but one was not provided` + visible subcommand list), tested |
+| Disable auto flags | `disable_help_flag`, `disable_version_flag`, `disable_help_subcommand` | DONE | all tested |
+| Inference | `infer_long_args/subcommands` | DONE | unique-prefix + ambiguous-prefix error tested |
+| Subcommand rules | `args_conflicts_with_subcommands`, multicall, external | PARTIAL | `args_conflicts_with_subcommands` (options + positionals), `multicall` (argv[0] basename dispatch), `allow_external_subcommands` (raw args under `""`) DONE Step 3, tested; Step 4: args-conflicts wording/usage upstream-exact (measured: single/multi list, alias name as typed, two-line usage, env/default presence does not conflict, open positional swallows the subcommand name) |
+| ArgMatches reads | `get_one/get_flag/get_count/get_many/subcommand` | DONE | out-param copies (CL3); English `_string` + Bangla variants |
+| ArgMatches, rest | `get_occurrences`, `remove_*`, `ids`, `index_of`, `try_get_*` | PARTIAL | `ids_count/at`, `index_of`, `get_occurrences_count/at` + Step 3 `get_occurrences`, `remove_one/remove_many`, `try_get_one/try_get_many` tested; Step 5: typed `try_get_one_i64/u64/f64/bool/os` add -2 downcast mismatch + upstream downcast message; still not `Result<Option<T>>` (CL3) |
+| Introspection getters | `get_arguments/get_subcommands/…` | PARTIAL | count+at for args/subcommands/groups; arg id/long/short/help/required/action/possible values; command name/version/about/bin_name; tested subset |
+| Errors: exit behaviour | `Error::exit()` stderr+2, help/version stdout+0 | DONE | |
+| Errors: kinds | `ErrorKind` set | PARTIAL | Step 6: all 17 upstream kinds present; typed/custom/ranged/boolish failures = ValueValidation, possible-values + strict bool + empty_value = InvalidValue, num-args split WrongNumberOfValues/TooFewValues/TooManyValues with upstream wording + value-name repetition in invocation; legacy EmptyValue/ValueParser/TooManyOccurrences constants kept as documented aliases of InvalidValue/ValueValidation/ArgumentConflict; Io constant only (print failure swallowed), Format used for debug-assert exit 101 (documented deviation) |
+| Errors: format | usage line, tips, "For more information…" | PARTIAL | Step 3 exactness: Jaro >0.7 suggestions (upstream pool incl. hidden), exclusive distinct message, conflict subject/order/multi-list + group unroll, defaults never trigger/satisfy/excuse (env does), ambiguous inference = unknown + similar tip, bool `[possible values: true, false]`, boolish `value was not a boolean`, Rust parse suffixes, smart usage for conflicts/missing-required; Step 4: unknown-long smart usage (required+used+suggested spelled; unknown short/positional keep full usage), args-conflicts wording, deferred value validation ordering (unknown beats invalid value; invalid beats help/version/missing-value/conflict/missing-required; env invalid beats conflict, CLI overrides env), hidden possible-value help/hide — all measured vs upstream probes + tested; error kinds now also InvalidUtf8 |
+| Styling/colour | `color`, `Styles`, `ColorChoice` | PARTIAL | `color(...)` + Step 3 full `Styles` (header/usage/literal/placeholder/error/valid/invalid) as ANSI SGR code strings, not upstream `anstyle` types; header/error/literal/placeholder wired + tested, valid/invalid defined/defaulted |
+| value_hint | | DONE | Step 4 full hint table measured vs clap_complete probe (Unknown/AnyPath/FilePath/DirPath/ExecutablePath/CommandName/CommandString/CommandWithArguments/Username/Hostname/Url/EmailAddress/Other) wired into bash/zsh/fish templates; elvish/PowerShell have no value candidates upstream either |
+| Macros | `command!`, `arg!`, `value_parser!` | PARTIAL | Step 4: textual `command!("name","ver","about")` / `arg!("id","long","help")` macros shipped + tested; upstream literal-token `arg!(-n --name <NAME>)` not expressible (macro args are expressions, CL28); Step 5: `value_parser!` string-name macro DONE; literal-token `arg!` still CL28, zero-arg `command!()` still CL35 (both re-proved blocked on 0.11.0) |
+| Derive API | `#[derive(Parser/Args/Subcommand/ValueEnum)]` | PARTIAL | no native derive (CL20); Step 3: Pirbaba codegen tool (`tools/derive/`, Python removed), wider validated schema, generated typed struct + getters, drift + error-path + wide-schema CI tests; Step 4 chunked structs to 56 fields; Step 5: schema `default_os`/`defaults_os`, `value_enum`/`os_string`/`path_buf` types, String-twin struct, wider validation — see [DERIVE_DESIGN.md](DERIVE_DESIGN.md) |
+| Shell completions | `clap_complete` AOT + dynamic | PARTIAL | Step 4 generators rewritten to upstream templates: nested subcommands, visible aliases, help-subcommand contexts/leaves, possible-value help/hide/visible aliases, full value-hint table. Byte-identical to clap_complete 4.6.10 on the four measured harness trees (gen/demo/gitish/nested, diff 0 — see Step 4 movement); not a universal snapshot-parity claim beyond measured trees/features. Step 5: dynamic protocol replaced with upstream `COMPLETE` protocol (registration x5 shells + callback engine, 287/287 dynamic harness cases byte-exact vs real clap; Step 6: custom completers (`clap_arg_value_completer` lazy fn with arg_index, `clap_arg_add_candidate` static list, `clap_arg_path_completer` + extensions, `clap_command_add_sub_candidate` / `clap_command_subcommand_completer` external candidates — free functions, CL36) with upstream strict-exclusive priority custom > static > possible values > value-hint path, no-id candidates never dedup, unset candidate order before explicit 0, external merged value-sorted, own tag group, duplicates vs real subcommands kept (measured); measured on the step6 harness tree) |
+| Man pages | `clap_mangen` | PARTIAL | Step 4: possible-values block with help/hide, long-help summary wording, synopsis trailing-space rule; byte-identical to clap_mangen 4.6.10 on the four measured harness trees (diff 0); Step 5: override_usage/required-groups/headings synopsis + per-section render API DONE, byte-identical on expanded harness trees (below) |
+| Trilingual surface | (Pirbaba 1:1:1 law) | PARTIAL | Banglish core + Banglish aliases, English `_string` out-param variants + full-English demo, Bangla constructors/getters + Bangla demo; type names stay English (CL1), no overloads (CL12) |
+| Unicode width | `unicode` feature | PARTIAL | Step 3 per-char display width modelled on unicode-width: wide/fullwidth/emoji=2, combining/ZWJ/ZWNJ/VS=0, Bangla spacing vowel signs=1, া/ু/ূ/ৃ/virama=0; wired into help alignment/wrapping, Bangla/CJK/emoji/combining tested (বাংলা=3, শিক্ষা=4, 中文=4, 😀=2); Step 6: full unicode-width 0.2.3 per-char table (chunked literals, CL38), exhaustively verified 0 differing codepoints + in-repo corpus spot checks; Step 5: sequence-aware width opt-in (`sequence_width(true)`, `clap_str_width_seq`), default per-char parity proved unchanged; table below |
+| Debug asserts | builder misuse panics | PARTIAL | Step 3: duplicate id/long/short/subcommand, self-conflict/requires, unknown targets, required+default, exclusive+required, group unknown arg; panic-style error exit 101 (not a real panic), `debug_asserts(false)` disables; tested |
+| OsString / InvalidUtf8 | `value_parser!(OsString/PathBuf)`, `get_one::<OsString>` | PARTIAL | Step 4: `value_parser_os_string()` / `value_parser_path_buf()`, `get_one_os` / `get_many_os_at`, `OsString` byte API (`len/byte_at/is_valid_utf8/to_nijlekha/eq_lekha`); non-UTF8 argv bytes preserved end-to-end (shell-tested `\377\376a`); String-typed args reject invalid UTF-8 with upstream `InvalidUtf8` wording/kind/exit 2, tested; Step 5: `default_value_os`/`default_values_os`/`clap_arg_default_value_os_add` DONE; env invalid-UTF8 tested both ways (`examples/os_env`) |
+
+## Step 3 movement
+
+All five Step 3 directions ran: **A exactness** (wording/order/
+Jaro/smart-usage/completion-structure; measured against real
+clap 4.6.10 with a /tmp harness — see below),
+**B derive growth** (Pirbaba tool, wider schema, typed struct),
+**C remaining builder surface** (mut_arg, default_value_if,
+last, trailing_var_arg, external subcommands, remove/try_get/
+get_occurrences, debug asserts, Styles, dynamic completions,
+get_matches_from/no_binary_name/ignore_errors,
+args_conflicts_with_subcommands, multicall), **D Unicode
+width**, **E release hygiene** (0.3.0, CHANGELOG,
+.gitattributes, fresh-directory consume check, topics;
+`.arg()` still blocked, CL11). Rows that moved: adding-args
+(mut_arg), parsing-rest, defaults-rest, last/trailing,
+subcommand rules, ArgMatches-rest, errors-format, styling,
+derive, completions (dynamic), Unicode width, debug asserts —
+MISSING rows left: ValueEnum, macros, OsString.
+
+Measured exactness (Step 3 harness, /tmp only, not committed):
+same command tree as examples/generate rendered by real clap
+4.6.10 (clap_builder/clap_complete/clap_mangen path deps) vs
+pirbaba-clap. Diff lines (diff `<`+`>` count): short help
+17 vs 17 lines, diff 4 (wrap point + trailing blank); long
+help 33 vs 17, diff 36 (upstream next-line long format not
+replicated); unknown-arg error identical (diff 0);
+missing-value error identical (diff 0); man 72 vs 70, diff 4;
+bash completion 164 vs 38, diff 188; zsh 132 vs 24, diff 148;
+fish 48 vs 9, diff 57; elvish 57 vs 16, diff 63; powershell
+69 vs 13, diff 74. Completions are structurally closer but
+far from byte-identical.
+
+## Step 4 movement
+
+All six Step 4 directions ran on released Pirbaba 0.11.0
+(0.12 not released at ship; re-pin checklist in
+[REPIN_0_12.md](REPIN_0_12.md)):
+**A completion/man byte-exactness**, **B derive chunked
+structs** (see DERIVE_DESIGN.md), **C exactness residue**
+(long-help next-line format, validation ordering,
+args-conflicts wording, hidden possible values, smart usage),
+**D OsString/macros/ValueEnum**, **E sequence-width decision
+(document-only, below)**, **F release hygiene** (0.4.0).
+MISSING rows left: none of ValueEnum/macros/OsString remain
+MISSING — all three are PARTIAL (see rows); remaining MISSING
+surface is inside PARTIAL rows (`*_mut` entry variants,
+`default_value_os`, `value_parser!`, native derive CL20,
+man per-section render API).
+
+Measured exactness (Step 4 harness, scratch only, not
+committed): real clap 4.6.10 (clap_builder/clap_complete/
+clap_mangen path deps on upstream) vs pirbaba-clap, four
+command trees (gen = generate demo, demo = demo_en,
+gitish = verbose+add/status, nested = global config/colour
+possible-value help+hide, remote alias r/rem, nested add
+alias a, list alias ls, help contexts), 13 outputs per tree
+(help-short, help-long, err-unknown, err-missing-value,
+err-missing-required, err-bad-sub, version, man, bash, zsh,
+fish, elvish, powershell), COLUMNS=100, NO_COLOR=1.
+Diff lines (`<`+`>` count) before Step 4, totals over trees:
+help-short 16, help-long 88, err-unknown 0,
+err-missing-value 0, err-missing-required 6, err-bad-sub 0,
+version 0, man 15, bash 652, zsh 549, fish 180, elvish 271,
+powershell 307 — **grand 2084**. After Step 4: **every
+tree/output pair diff 0, grand 0** (byte-identical on these
+measured trees; nested bash 292 lines, zsh 270, fish 80,
+elvish 121, powershell 145, man 47). This is not a universal
+snapshot-parity claim beyond the measured trees/features.
+
+### E: sequence-aware width decision (document-only)
+
+Current model is per-char width sum, which is what clap does
+(upstream textwrap sums `UnicodeWidthChar`; it never uses
+sequence width). Measured 2026-12-21, wcwidth 0.9.6 sequence
+width vs pirbaba-clap/clap per-char sum:
+
+| Sequence | per-char (ours = clap) | sequence (wcwidth) |
+|---|---:|---:|
+| ক্ষ | 2 | 2 |
+| স্ত্র | 3 | 2 |
+| শিক্ষা | 4 | 4 |
+| বাংলা | 3 | 4 |
+| 👨‍👩‍👧 (ZWJ family) | 6 | 2 |
+| 🏳️‍🌈 (ZWJ flag) | 4 | 2 |
+| 🇧🇩 (regional indicators) | 2 | 2 |
+| 👍🏽 (skin tone) | 4 | 2 |
+| e + U+0301 | 1 | 1 |
+| 1️⃣ (keycap) | 1 | 2 |
+
+Decision: **keep per-char, no opt-in sequence mode yet.**
+Sequence width would deviate from clap (the parity target),
+Bangla has no single terminal truth (the three models
+disagree on বাংলা/স্ত্র), and a partial ZWJ-only collapse
+would be neither parity nor terminal truth. The regional-
+indicator 2 is an accident in our favour (1+1), documented,
+not fixed. If terminal truth is ever chosen over parity, the
+shape would be an opt-in `cl_str_width_seq` + Command flag,
+default off (estimated 150–250 lines); Command slot 65 stays
+reserved for it, unused.
+
+## Step 5 movement
+
+All six Step 5 directions ran on released Pirbaba 0.11.0
+(0.12 not released at ship — latest v0.11.0 2026-12-20;
+[REPIN_0_12.md](REPIN_0_12.md)).
+
+**A exactness**: committed harness `tools/diff-harness/`
+(real clap 4.6.10 path deps vs pirbaba-clap; run
+`sh tools/diff-harness/run.sh demo headings groups override
+styled`). Five trees (demo = verbose/count, colour possible
+values with hidden+help, FilePath/DirPath hints, delimiter
+tags, INPUT positional, add/remote nested aliases; headings
+= help headings, env+possible, headed positional, author,
+long_version, after_help; groups = required groups,
+subcommand_value_name/heading, count, short-only, variadic;
+override = multi-line override_usage; styled = ColorChoice
+Always + Styles::styled + headings) x 15 outputs (help,
+long help, man, version, unknown-arg error, bash/zsh/fish/
+elvish/powershell fresh-generate and after-help).
+Before (first expanded run): demo grand diff 66, five-tree
+total 130 after first fix round. After: **75/75 pairs
+byte-identical, grand diff 0**, including fresh vs after-help
+help-subtree forms in all five shells, man synopsis
+override/groups/headings, styled ANSI help/error. Not a
+universal snapshot-parity claim beyond measured trees.
+AOT completions measured invariant to headings/styles/colour.
+Dynamic protocol: upstream `COMPLETE` registration/callback
+replacing `_PIRBABA_CLAP_COMPLETE` (breaking; re-source
+registration scripts), candidate engine with union sets,
+hidden rule, dedup, tag/display_order sort, delimiter
+re-prefix, value-hint path completion; byte-measured vs real
+clap: **287/287 dynamic harness cases exact**. Custom
+completer functions/static candidate lists not implemented
+(no builder storage yet).
+**B derive depth**: schema `default_os`/`defaults_os`,
+`value_enum`+`variants`+`ignore_case`, `os_string`/`path_buf`
+types, String-twin struct + conversion, wider validation
+errors, subcommand constants; native derive still CL20-blocked.
+**C OsString**: `default_value_os(s)`, env invalid-UTF8 both
+ways, typed try-getters with -2 downcast + upstream message.
+**D macros**: `value_parser!` string-name form; literal
+`arg!`/zero-arg `command!()` re-proved blocked (CL28/CL30/
+CL35) on 0.11.0. **E sequence width**: opt-in only, default
+per-char parity unchanged (table above now both modes tested).
+**F hygiene**: 0.5.0, docs current, fresh-directory consume,
+registry publish. New problem CL36 (impl-method cap ~512
+incl. std; secondary API as free functions).
+
+## Step 6 movement
+
+All Step 6 directions A–E ran on released Pirbaba 0.11.0
+(0.12 not released at ship — latest v0.11.0 2026-12-20;
+[REPIN_0_12.md](REPIN_0_12.md)). Package 0.6.0, **signed**
+in the hosted registry with the project Ed25519 key
+(owner ruling: GUI key = project/org key).
+**A completers/short aliases/external**: lazy completer
+with arg_index, static candidates, PathCompleter +
+extensions, external candidates, short aliases — all free
+functions (CL36: library exactly at the impl-method cap,
++1 method breaks the build). **B native derive / literal
+arg! / zero-arg command!()**: re-verified blocked
+(CL20/CL28/CL30/CL35), documented not faked. **C residue**:
+full unicode-width 0.2.3 table (0 differing codepoints,
+exhaustive), derive rename_all + per-variant overlay,
+*_mut honest aliases + re-parse tests, ErrorKind 17/17
+with upstream production split, display_order
+upstream-exact, COLUMNS/term_width upstream semantics,
+dynamic corners bug-compatible. **D signing**: signed
+0.6.0 published, consumer correct/wrong/tamper verified
+against a local registry clone; hosted fetch from this VM
+proxy-blocked (PC check owed); prebuilt .prlib still
+cap-blocked. **E hygiene**: 0.6.0, zero .py / no python3
+heredocs, linguist marks, fresh-directory consume.
+Exactness: harness step6 tree added — static **90/90**
+byte-identical (6 trees × 15, grand diff 0; step6 alone
+40 → 0), dynamic **372/372** byte-exact (287 + 85).
+New problem CL38 (256-element array-literal cap, no
+static arrays, arrays not parameters) + CL36 worsening.
+
+## Step 7 movement
+
+All Step 7 directions A–H ran; Pirbaba **0.12.0 landed
+mid-step** (2026-12-21T07:38:48Z) and the re-pin executed
+([REPIN_0_12.md](REPIN_0_12.md)): package 0.7.0 requires
+Pirbaba >= 0.12, `.arg()`/`jukti` restored (CL11 fixed,
+repro-verified), stricter borrow + `vektor_nao_dhar`
+move-out semantics absorbed (`clap_vec_str_copy` /
+`clap_vec_word_copy` public copy helpers), derive-generated
+code updated. CL28–CL37 fixes are **not** in 0.12 (release
+notes: queued for 0.13), so CL36 method cap, literal
+`arg!`, zero-arg `command!()` and native derive stay
+blocked/documented. Prebuilt `.prlib` caps lifted in 0.12
+(>256 KiB, 2048 fns) — retried at publish (see CHANGELOG).
+
+**A differential fuzz**: seeded fuzzer, 4 rich trees
+(alpha/beta/gamma/delta) defined identically in Rust clap
+4.6.10 and pirbaba-clap, byte-exact stdout/stderr/exit +
+canonical matches dump. Baseline (0.6.0): 3000 cases,
+1606 exact / 1394 divergent. After Step 7 fixes: **3000
+cases, 2208 exact / 792 divergent; dynamic completion
+400/400 exact** (was 385/400). Fixed root causes include:
+negative-i64 exit-101 crash, repeated SetTrue/SetFalse,
+help-path extra tokens, external subcommand after `--`,
+global-arg propagation, overrides_with/args_override_self,
+possible-value raw storage, `--help`==`-h` without long
+content, bool possible-values suffix + completion,
+disable-help error tail + propagation to subcommands,
+error styling (tip/possible/subcommands/required lists),
+required-group smart usage, missing-value deferral
+(unknown wins), invalid-value arg naming, last-positional
+usage form, external `""` id in `ids()`. Remaining
+divergence is measured residue, mainly: dump-oracle
+dynamic-id lookup (CL24, ~92 signature cases), beta
+parent-required-group usage prefix in subcommand errors,
+smart-usage ordering, tip-to-pass for unknown shorts,
+variadic positional occurrence grouping, subcommand
+version display name (`demo-add`), count-default/group-id
+representation. Not a universal parity claim.
+**B robustness**: `scripts/robustness.sh`, 318 malformed
+cases (invalid UTF-8, 100 KB value/flag, delimiter/equals
+storms, deep subcommands, control bytes, Bangla), no
+crash/hang, exits in {0,2}.
+**C performance/size** (same medium tree, best-of-2 whole
+process, shared 1.5-CPU VM, noisy): parse 20000×
+pirbaba-clap ~4.3–5.6 s vs real clap 0.86 s (~5–6×);
+help 5000× ~2.8–3.0 s vs 0.47 s (~6×, was ~53× before
+memcpy + ASCII-width + render-scoped env cache — std env
+lookup opens /proc/self/environ per call, ~6 opens/render
+strace-measured); bash generation 2000× 0.82 s vs 0.21 s
+(~4×); error 20000× ~6.4 s vs 0.70 s (~9×). Binary:
+618,496 B vs Rust 1,123,080 B (lean imports halved ours
+from 1,310,720 B).
+**D headroom**: lean std imports in library + examples +
+derive template. Full-`std` consumer: 0 methods headroom
+(one dummy method breaks). Lean consumer: **45+ dummy
+methods build** (50 fails), so ~45 methods regained.
+Budget documented in README; transitive-std-symbol caveat
+in CHANGELOG/MIGRATION.
+**E consumer proof**: `examples/realworld` (ripgrep-style
+flag surface + git-style subcommand tree, lean imports,
+shell-tested) + [MIGRATION.md](MIGRATION.md).
+**F docs**: [API.md](API.md) (every public name, checked
+by `scripts/check_api_docs.sh` in the test suite),
+[GUIDE.md](GUIDE.md), README current.
+**G localization**: opt-in `clap_set_locale` Bangla/
+Banglish help headings + error templates; default English
+unchanged (in-binary tests both locales + byte-identical
+English restore).
+**H release**: 0.7.0, CHANGELOG, signed registry publish
++ live verify + consumer smoke (see CHANGELOG).
+
+## Step 8 movement (2026-12-21, package 0.8.0)
+
+Pirbaba 0.13 had not landed at ship time (latest
+0.12.0, checked start/mid/before push); Step 8 shipped
+on 0.12.0 plainly.
+
+**A fuzz**: rebuilt harness, stricter dump (implicit
+defaults, group ids, occurrence grouping), seeds
+20261221+424242: 1372 -> **2806/3000 exact (93.5%)**,
+divergence 6.5% (<10% target); dynamic 200/200.
+Expansion seeds 777001+31337: **2820/3000 (94.0%)**.
+Measured residue (~6%, both seed sets): unexpected vs
+unrecognized-subcommand precedence (~24), tip-to-pass
+variants (~17+), usage ordering/other (~14),
+invalid-value vs unexpected ordering, occurrence-value
+grouping singletons, help version-flag-line, multiple-
+times vs unexpected/unrecognized. No crashes/hangs.
+Measured trees/seeds only — not universal parity.
+
+**B performance** (CPU best-of-3, same tree, dump
+byte-identical): parse 4.0x vs real clap (was 7.5x),
+parse-reuse 6.6x (15.6x), help 2.4x (3.9x), bash-gen
+2.9x (4.3x), error 2.6x (11.6x), error-reuse 2.6x
+(19.4x), build 4.3x (7.5x). Binary 720,896 B vs
+1,300,544 B. Remaining gap: allocation-and-leak entry/
+token storage, per-render env/tty probes (CL39),
+finalize/assert per parse.
+
+**C blocked, re-verified on 0.12.0**: native derive
+(CL20), literal arg! (CL28), zero-arg command!()
+(CL35); CL30 macro segfault (exit 139) still present.
+CL24 fixed in 0.12. CL36: lean-import headroom exactly
+45 methods; full-`std` + clap fails to build with zero
+consumer code (lean imports mandatory).
+
+**D prebuilt .prlib**: still fails on 0.12.0 with no
+diagnostic (CL40); source-only signed publish.
+
+## Proposed Step 9 gates (user chooses)
+
+1. **Pirbaba 0.13 re-pin** when it lands: verify
+   CL28-CL40 by repro, literal arg!, zero-arg
+   command!(), native derive if CL20 lands, prebuilt
+   retry, method-cap relief.
+2. **Fuzz residue**: error-precedence permutations
+   (the ~6% tail), more trees/feature combos.
+3. **Performance depth 2**: entry/token storage
+   (no id dup, inline entries), finalize/assert
+   caching, temp-buffer freeing.
+4. **Close-out**: if 0.13 unblocks C+D, feature-freeze
+   1.0 candidate; else keep dogfooding.
