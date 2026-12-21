@@ -38,7 +38,7 @@ local-directory registry too).
 
 | package | latest | licence | description |
 |---|---|---|---|
-| `clap` | 0.5.0 | MIT | clap 4 CLI argument parser clone in Pirbaba; trilingual API |
+| `clap` | 0.6.0 (signed) | MIT | clap 4 CLI argument parser clone in Pirbaba; trilingual API |
 | `gui` | 0.14.3 | MIT | Pirbaba GUI library: native X11/Wayland window, renderer, widgets, Bangla shaping; trilingual API |
 | `gui_win32` | 0.14.3 | MIT | Pirbaba GUI Windows (Win32) window backend, subset target |
 | `gui_cocoa` | 0.14.3 | MIT | Pirbaba GUI macOS (Cocoa) window backend, subset target |
