@@ -1,0 +1,6 @@
+checksum=sha256:8cf05ca0a675c412a7595bc88131f7f95a5de296980e9366dfdb4d5e139e790b
+signature=-
+yanked=0
+owners=-
+description=Pirbaba GUI library: native X11/Wayland window, renderer, widgets, Bangla shaping; trilingual API
+license=MIT
