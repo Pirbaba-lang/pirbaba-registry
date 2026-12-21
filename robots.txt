@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://pirbaba-lang.github.io/pirbaba-registry/sitemap.xml

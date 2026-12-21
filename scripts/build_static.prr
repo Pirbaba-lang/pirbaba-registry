@@ -14,7 +14,8 @@ use std;
 //          checksums recomputed (SHA-256 below), signature
 //          form + embedded pubkey vs keys/, yanked 0/1, and
 //          index/packages/owners/search/UI byte-consistency.
-// Depth16: Pirbaba-generated web UI (index.html + p/<name>.html),
+// Depth17: professional web UI (index/p/404/favicon/sitemap/
+// robots, dark mode, copy/search UX); depth16 web UI +
 // trilingual search aliases, --check. Std gap: no public
 // sha256/ed25519 in std (crypto.prr is compiler-internal), so
 // SHA-256 is implemented here; Ed25519 cryptographic verify is
@@ -956,6 +957,31 @@ fn is_hex(s: &String, start: i64, len: i64) -> bool {
   }
   return true;
 }
+// Depth17 UI helpers: number append + byte-truncated append
+// (checksum/signature display; full value stays in title=).
+fn append_num(dst: &mut String, n: i64) -> i64 {
+  if n == 0 {
+    let p0: bool = string_push_str(dst, "0");
+    return string_len(dst);
+  }
+  let mut div: i64 = 1;
+  while div * 10 <= n { div = div * 10; }
+  while div > 0 {
+    let d: i64 = n / div;
+    let p: bool = string_push_byte(dst, 48 + d % 10);
+    div = div / 10;
+  }
+  return string_len(dst);
+}
+fn append_trunc(dst: &mut String, src: &String, cap: i64) -> i64 {
+  let mut n: i64 = string_len(src);
+  if n > cap { n = cap; }
+  let a: bool = string_append_range(dst, src, 0, n);
+  if string_len(src) > cap {
+    let e: bool = string_push_str(dst, "…");
+  }
+  return string_len(dst);
+}
 fn main() -> i64 {
   let mut root: String = s_new(".");
   let mut check: i64 = 0;
@@ -1418,12 +1444,59 @@ fn main() -> i64 {
     tki = tki + 1;
   }
   // ---- Web UI (Pirbaba-generated, depth16) ----
-  // index.html landing + p/<name>.html package pages. Protocol
-  // paths above are untouched; p/ is presentation only.
-  let css: String = s_new("<style>body{font-family:system-ui,sans-serif;margin:0;background:#f4f7f5;color:#14201a}header{background:#006a4e;color:#fff;padding:28px 20px;background-image:repeating-conic-gradient(#ffffff22 0 25%,transparent 0 50%);background-size:16px 16px}header h1{margin:0;font-size:30px}header p{opacity:.92}.wrap{max-width:960px;margin:0 auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}.card{background:#fff;border:1px solid #d8e2dc;border-radius:10px;padding:16px}.card h2{margin:0 0 6px}.badge{display:inline-block;background:#e3f2ea;color:#006a4e;border-radius:20px;padding:2px 10px;font-size:12px;margin-right:6px}.yank{background:#fbe3e3;color:#8a1f1f}code,pre{background:#10231b;color:#d7f5e4;border-radius:8px}code{padding:2px 6px}pre{padding:14px;overflow:auto;white-space:pre-wrap}input{width:100%;padding:12px;font-size:16px;border:1px solid #b9ccc2;border-radius:8px;margin:16px 0}table{border-collapse:collapse;width:100%;background:#fff}td,th{border:1px solid #d8e2dc;padding:8px;text-align:left;font-size:14px;word-break:break-all}a{color:#006a4e}</style>");
-  let mut home: String = s_new("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>pirbaba-registry — Pirbaba package registry / প্যাকেজ রেজিস্ট্রি</title>");
-  let hc1: i64 = s_append2(&mut home, &css);
-  let hc2: i64 = s_append(&mut home, "</head><body><header><h1>pirbaba-registry</h1><p>Pirbaba package registry — প্যাকেজ রেজিস্ট্রি · English = বাংলা = Banglish</p><pre>export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry\npirbaba search gui\npirbaba add gui\npirbaba fetch</pre></header><div class=\"wrap\"><input id=\"q\" type=\"search\" placeholder=\"Search packages / প্যাকেজ খুঁজুন (gui, janala, জানালা, clap…)\" oninput=\"filter()\"><div class=\"grid\" id=\"grid\">\n");
+  // ---- Web UI (Pirbaba-generated, depth17 professional) ----
+  // index.html + p/<name>.html + 404.html + favicon.svg +
+  // sitemap.xml + robots.txt. Protocol paths above untouched;
+  // presentation only. Audit fixes vs depth16: meta/OG/favicon,
+  // 404/sitemap/robots, copy buttons, search count/empty/clear,
+  // dark mode, responsive table, truncated checksum/signature,
+  // unsigned badge, owners fallback, footer/nav, a11y states.
+  let logo: String = s_new("<svg class=\"logo\" viewBox=\"0 0 96 96\" role=\"img\" aria-label=\"Pirbaba logo\"><rect width=\"96\" height=\"96\" rx=\"18\" fill=\"#06231a\"/><rect x=\"16\" y=\"12\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#006a4e\"/><rect x=\"33\" y=\"12\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#00a86b\"/><rect x=\"50\" y=\"12\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#2ee6a8\"/><rect x=\"67\" y=\"12\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#2ee6a8\"/><rect x=\"16\" y=\"29\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#006a4e\"/><rect x=\"33\" y=\"29\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#00a86b\"/><rect x=\"67\" y=\"29\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#2ee6a8\"/><rect x=\"16\" y=\"46\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#006a4e\"/><rect x=\"33\" y=\"46\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#00a86b\"/><rect x=\"50\" y=\"46\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#2ee6a8\"/><rect x=\"67\" y=\"46\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#f42a41\"/><rect x=\"16\" y=\"63\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#006a4e\"/><rect x=\"16\" y=\"80\" width=\"13\" height=\"4\" rx=\"2\" fill=\"#006a4e\"/></svg>");
+  let mut css: String = s_new("<style>:root{--bg:#f3f7f4;--surface:#fff;--surface2:#eaf2ec;--text:#12211a;--muted:#52665b;--line:#d7e3da;--brand:#006a4e;--brand2:#00a86b;--mint:#2ee6a8;--term:#0a1f16;--termtext:#d9f7e7;--amberbg:#fdf0d5;--amber:#8a5a00;--redbg:#fbe3e3;--red:#8a1f1f;--shadow:0 1px 2px rgba(6,35,26,.06),0 8px 24px rgba(6,35,26,.07);color-scheme:light}");
+  let cs1: i64 = s_append(&mut css, "html[data-theme=dark]{--bg:#07130e;--surface:#0d2017;--surface2:#123025;--text:#e7f4ec;--muted:#a7bfb1;--line:#1e3d2d;--brand:#2ee6a8;--brand2:#00c47c;--term:#04100a;--termtext:#d9f7e7;--amberbg:#3a2c07;--amber:#ffd27a;--redbg:#3d1414;--red:#ff9d9d;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.35);color-scheme:dark}");
+  let cs2: i64 = s_append(&mut css, "*{box-sizing:border-box}html{scroll-behavior:smooth}body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Bengali',sans-serif;margin:0;background:var(--bg);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased}a{color:var(--brand);text-decoration:none}a:hover{text-decoration:underline}:focus-visible{outline:3px solid var(--mint);outline-offset:2px;border-radius:4px}.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:var(--surface);padding:8px 14px;z-index:99}");
+  let cs3: i64 = s_append(&mut css, ".topbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}.topbar-in{max-width:1120px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px}.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;color:var(--text)}.brand:hover{text-decoration:none}.logo{width:36px;height:36px;flex:none}.nav{margin-left:auto;display:flex;gap:4px;align-items:center}.nav a{color:var(--muted);font-weight:600;padding:8px 12px;border-radius:8px}.nav a:hover{background:var(--surface2);color:var(--text);text-decoration:none}");
+  let cs4: i64 = s_append(&mut css, ".toggle{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit;font-weight:600;white-space:nowrap}.hero{background:linear-gradient(135deg,#04150e,#063d2a 55%,#006a4e);color:#eafff3;position:relative;overflow:hidden}.hero:before{content:'';position:absolute;inset:0;background-image:repeating-conic-gradient(rgba(255,255,255,.028) 0 25%,transparent 0 50%);background-size:22px 22px;pointer-events:none}.hero-in{max-width:1120px;margin:0 auto;padding:52px 20px 44px;position:relative}.hero h1{margin:0 0 10px;font-size:clamp(32px,5vw,52px);letter-spacing:-.02em;line-height:1.08}.hero p{margin:0 0 22px;font-size:18px;color:#c9ecda;max-width:720px}");
+  let cs5: i64 = s_append(&mut css, ".term{background:var(--term);border:1px solid rgba(46,230,168,.35);border-radius:14px;padding:16px 88px 16px 18px;position:relative;max-width:760px;box-shadow:0 18px 40px rgba(0,0,0,.28)}.term pre{margin:0;overflow:auto;color:var(--termtext);font:14px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}.copy{position:absolute;top:10px;right:10px;border:1px solid rgba(46,230,168,.5);background:transparent;color:var(--mint);border-radius:8px;padding:5px 12px;cursor:pointer;font:600 13px system-ui}.copy:hover{background:rgba(46,230,168,.14)}.stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.stat{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 16px;font-weight:700}.stat span{color:var(--mint)}");
+  let cs6: i64 = s_append(&mut css, ".wrap{max-width:1120px;margin:0 auto;padding:30px 20px 44px}.searchbar{display:flex;gap:10px;align-items:center}.searchbox{flex:1;position:relative}.searchbox input{width:100%;padding:14px 44px 14px 16px;font-size:16px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text)}.searchbox input:focus{border-color:var(--brand2);outline:none;box-shadow:0 0 0 3px rgba(0,168,107,.22)}.clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:var(--surface2);color:var(--muted);width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:16px;display:none}.count{color:var(--muted);margin:14px 2px;font-weight:600}.kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px;background:var(--surface);font:12px ui-monospace,monospace}");
+  let cs7: i64 = s_append(&mut css, ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:18px}.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;transition:transform .16s ease,border-color .16s ease}.card:hover{transform:translateY(-3px);border-color:var(--brand2)}.card h2{margin:0;font-size:22px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.card .desc{margin:0;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;min-height:3em}.badges{display:flex;flex-wrap:wrap;gap:6px}.badge{display:inline-flex;align-items:center;gap:4px;background:var(--surface2);color:var(--brand);border:1px solid var(--line);border-radius:999px;padding:2px 11px;font-size:12.5px;font-weight:700}.badge.signed{background:#dcf5e7;color:#00573f}html[data-theme=dark] .badge.signed{background:#0d3524;color:var(--mint)}.badge.unsigned{background:var(--amberbg);color:var(--amber)}.badge.yank{background:var(--redbg);color:var(--red)}");
+  let cs8: i64 = s_append(&mut css, ".install{margin-top:auto;display:flex;align-items:center;gap:8px;background:var(--term);border-radius:10px;padding:9px 10px 9px 14px}.install code{color:var(--termtext);font:13.5px ui-monospace,Menlo,Consolas,monospace;overflow:auto;white-space:nowrap;flex:1}.install .copy{position:static;flex:none}.meta-line{color:var(--muted);font-size:14px}.empty{display:none;text-align:center;padding:52px 20px;color:var(--muted);background:var(--surface);border:1.5px dashed var(--line);border-radius:16px}.empty strong{display:block;font-size:19px;color:var(--text);margin-bottom:6px}");
+  let cs9: i64 = s_append(&mut css, "footer{border-top:1px solid var(--line);background:var(--surface)}.foot-in{max-width:1120px;margin:0 auto;padding:30px 20px;display:flex;flex-wrap:wrap;gap:26px;justify-content:space-between;color:var(--muted);font-size:14.5px}.foot-in nav{display:flex;gap:18px;flex-wrap:wrap}.crumb{color:var(--muted);font-weight:600;margin:0 0 14px}.pkg-head h1{margin:0 0 8px;font-size:clamp(30px,4.5vw,44px);letter-spacing:-.02em;display:flex;flex-wrap:wrap;gap:10px;align-items:center}.pkg-head .desc{color:var(--muted);font-size:18px;margin:0 0 24px;max-width:820px}");
+  let cs10: i64 = s_append(&mut css, ".pkg-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:26px;align-items:start}@media(max-width:860px){.pkg-grid{grid-template-columns:minmax(0,1fr)}}.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow);margin-bottom:22px}.panel h2{margin:0 0 14px;font-size:20px}.aside dl{margin:0;display:grid;gap:12px}.aside dt{color:var(--muted);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}.aside dd{margin:2px 0 0;font-weight:600;word-break:break-word}.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}table{border-collapse:collapse;width:100%;min-width:540px;background:var(--surface)}th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);font-size:14.5px;vertical-align:top}th{background:var(--surface2);font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}tr:last-child td{border-bottom:0}tr.latest td{background:color-mix(in srgb,var(--surface2) 55%,transparent)}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:nowrap}.readme{background:var(--term);color:var(--termtext);border-radius:12px;padding:16px;overflow:auto;max-height:460px;font:13.5px/1.65 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:0}");
+  let cs11: i64 = s_append(&mut css, "@media(max-width:640px){.topbar-in{padding:8px 14px;gap:8px}.brand{font-size:16px;white-space:nowrap}.logo{width:32px;height:32px}.nav a{padding:8px 7px}.nav .hide-sm{display:none}.toggle{padding:7px 9px}.hero-in{padding:38px 18px 34px}.wrap{padding:22px 16px 36px}.term{padding:14px 76px 14px 14px}.term pre{font-size:11.5px}}@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}@media print{.topbar,.toggle,.copy,.searchbar{display:none}body{background:#fff}}</style>");
+  let theme_js: String = s_new("<script>(function(){try{var t=localStorage.getItem('pirbaba-theme');if(!t){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>");
+  let mut js: String = s_new("<script>function toggleTheme(){var h=document.documentElement;var t=h.getAttribute('data-theme')==='dark'?'light':'dark';h.setAttribute('data-theme',t);try{localStorage.setItem('pirbaba-theme',t);}catch(e){}}");
+  let js1: i64 = s_append(&mut js, "function copyText(btn,text){function done(){var o=btn.textContent;btn.textContent='Copied ✓';setTimeout(function(){btn.textContent=o;},1600);}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){fallback();});}else{fallback();}function fallback(){var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){}document.body.removeChild(ta);}}");
+  let js2: i64 = s_append(&mut js, "document.addEventListener('click',function(ev){var b=ev.target.closest('[data-copy]');if(b){copyText(b,b.getAttribute('data-copy'));}});");
+  let js3: i64 = s_append(&mut js, "var q=document.getElementById('q');if(q){var cards=document.querySelectorAll('.card');var count=document.getElementById('count');var empty=document.getElementById('empty');var clear=document.getElementById('clear');function filter(){var v=q.value.trim().toLowerCase();var shown=0;for(var i=0;i<cards.length;i++){var hit=cards[i].getAttribute('data-search').indexOf(v)>=0;cards[i].style.display=hit?'':'none';if(hit){shown++;}}count.textContent=shown+' / '+cards.length+' packages · প্যাকেজ';empty.style.display=shown?'none':'block';clear.style.display=v?'block':'none';}q.addEventListener('input',filter);clear.addEventListener('click',function(){q.value='';filter();q.focus();});document.addEventListener('keydown',function(ev){if(ev.key==='/'&&document.activeElement!==q){ev.preventDefault();q.focus();}if(ev.key==='Escape'&&document.activeElement===q){q.value='';filter();}});filter();}</script>");
+  // Stats: packages / versions / signed versions (computed).
+  let mut signed_versions: i64 = 0;
+  let mut svi: i64 = 0;
+  while svi < v_len(&e_sig) {
+    let sgv: String = v_get(&mut e_sig, svi);
+    if string_len(&sgv) > 0 { signed_versions = signed_versions + 1; }
+    svi = svi + 1;
+  }
+  // ---- Landing ----
+  let mut home: String = s_new("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
+  let h1: i64 = s_append(&mut home, "<title>Pirbaba Registry — packages for the Pirbaba language / প্যাকেজ রেজিস্ট্রি</title><meta name=\"description\" content=\"Hosted package registry for the Pirbaba programming language: signed source packages, trilingual English = Bangla = Banglish. Search and install with pirbaba add.\">");
+  let h2: i64 = s_append(&mut home, "<meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"Pirbaba Registry\"><meta property=\"og:title\" content=\"Pirbaba Registry — প্যাকেজ রেজিস্ট্রি\"><meta property=\"og:description\" content=\"Signed Pirbaba packages. English = বাংলা = Banglish.\"><meta property=\"og:url\" content=\"https://pirbaba-lang.github.io/pirbaba-registry/\"><meta name=\"twitter:card\" content=\"summary\"><meta name=\"theme-color\" content=\"#006a4e\"><link rel=\"icon\" type=\"image/svg+xml\" href=\"favicon.svg\">");
+  let h3: i64 = s_append2(&mut home, &theme_js);
+  let h4: i64 = s_append2(&mut home, &css);
+  let h5: i64 = s_append(&mut home, "</head><body><a class=\"skip\" href=\"#packages\">Skip to packages</a><header class=\"topbar\"><div class=\"topbar-in\"><a class=\"brand\" href=\"index.html\">");
+  let h6: i64 = s_append2(&mut home, &logo);
+  let h7: i64 = s_append(&mut home, "<span>Pirbaba Registry</span></a><nav class=\"nav\" aria-label=\"Main\"><a href=\"#packages\">Packages</a><a class=\"hide-sm\" href=\"https://github.com/Pirbaba-lang/pirbaba-lang\">Language</a><a class=\"hide-sm\" href=\"https://github.com/Pirbaba-lang\">GitHub</a><button class=\"toggle\" type=\"button\" onclick=\"toggleTheme()\" aria-label=\"Toggle dark mode\">◐ Theme</button></nav></div></header>");
+  let h8: i64 = s_append(&mut home, "<section class=\"hero\"><div class=\"hero-in\"><h1>Packages for Pirbaba.<br><span lang=\"bn\">পিরবাবার প্যাকেজ।</span></h1><p>Signed source packages for the trilingual language — English = <span lang=\"bn\">বাংলা</span> = Banglish, 1:1:1.</p>");
+  let h9: i64 = s_append(&mut home, "<div class=\"term\"><button class=\"copy\" type=\"button\" data-copy=\"export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry&#10;pirbaba search gui&#10;pirbaba add gui&#10;pirbaba fetch\">Copy</button><pre>export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry\npirbaba search gui\npirbaba add gui\npirbaba fetch</pre></div>");
+  let h10: i64 = s_append(&mut home, "<div class=\"stats\"><span class=\"stat\"><span>");
+  let h11: i64 = append_num(&mut home, v_len(&l_name));
+  let h12: i64 = s_append(&mut home, "</span> packages</span><span class=\"stat\"><span>");
+  let h13: i64 = append_num(&mut home, v_len(&e_name));
+  let h14: i64 = s_append(&mut home, "</span> versions</span><span class=\"stat\"><span>");
+  let h15: i64 = append_num(&mut home, signed_versions);
+  let h16: i64 = s_append(&mut home, "</span> signed / <span lang=\"bn\">স্বাক্ষরিত</span></span></div></div></section>");
+  let h17: i64 = s_append(&mut home, "<main class=\"wrap\" id=\"packages\"><form class=\"searchbar\" role=\"search\" onsubmit=\"return false\"><div class=\"searchbox\"><input id=\"q\" type=\"search\" autocomplete=\"off\" aria-label=\"Search packages\" placeholder=\"Search packages / প্যাকেজ খুঁজুন — gui, janala, জানালা, clap…\"><button class=\"clear\" id=\"clear\" type=\"button\" aria-label=\"Clear search\">×</button></div></form>");
+  let h18: i64 = s_append(&mut home, "<p class=\"count\" id=\"count\" aria-live=\"polite\"></p><div class=\"grid\" id=\"grid\">\n");
   let mut ui_i: i64 = 0;
   while ui_i < v_len(&l_name) {
     let nm: String = v_get(&mut l_name, ui_i);
@@ -1432,6 +1505,7 @@ fn main() -> i64 {
     let ds: String = v_get(&mut l_desc, ui_i);
     let lc: String = v_get(&mut l_lic, ui_i);
     let sg: String = v_get(&mut l_sig, ui_i);
+    let oc: String = v_get(&mut l_ownc, ui_i);
     let al: String = aliases_text(&nm);
     let mut search_text: String = s_lower(&nm);
     let st1: i64 = s_append(&mut search_text, " ");
@@ -1439,82 +1513,120 @@ fn main() -> i64 {
     let st2: i64 = s_append2(&mut search_text, &low_ds);
     let st3: i64 = s_append(&mut search_text, " ");
     let st4: i64 = s_append2(&mut search_text, &al);
-    let c1: i64 = s_append(&mut home, "<div class=\"card\" data-search=\"");
+    let c1: i64 = s_append(&mut home, "<article class=\"card\" data-search=\"");
     let c2: i64 = html_escape(&mut home, &search_text);
     let c3: i64 = s_append(&mut home, "\"><h2><a href=\"p/");
     let c4: i64 = html_escape(&mut home, &nm);
     let c5: i64 = s_append(&mut home, ".html\">");
     let c6: i64 = html_escape(&mut home, &nm);
-    let c7: i64 = s_append(&mut home, "</a> <span class=\"badge\">");
+    let c7: i64 = s_append(&mut home, "</a></h2><div class=\"badges\"><span class=\"badge\">v");
     let c8: i64 = html_escape(&mut home, &vr);
     let c9: i64 = s_append(&mut home, "</span>");
     if string_len(&sg) > 0 {
-      let cb: i64 = s_append(&mut home, "<span class=\"badge\">✓ signed / স্বাক্ষরিত</span>");
+      let cb: i64 = s_append(&mut home, "<span class=\"badge signed\">✓ signed · <span lang=\"bn\">স্বাক্ষরিত</span></span>");
+    }
+    if string_len(&sg) == 0 {
+      let cb: i64 = s_append(&mut home, "<span class=\"badge unsigned\">unsigned</span>");
     }
     if s_eq(&yk, "1") {
       let cb2: i64 = s_append(&mut home, "<span class=\"badge yank\">yanked</span>");
     }
-    let c10: i64 = s_append(&mut home, "</h2><p>");
-    let c11: i64 = html_escape(&mut home, &ds);
-    let c12: i64 = s_append(&mut home, "</p><p>");
     if string_len(&lc) > 0 {
-      let c13: i64 = s_append(&mut home, "License / লাইসেন্স: ");
-      let c14: i64 = html_escape(&mut home, &lc);
-      let c15: i64 = s_append(&mut home, "<br>");
+      let cl1: i64 = s_append(&mut home, "<span class=\"badge\">");
+      let cl2: i64 = html_escape(&mut home, &lc);
+      let cl3: i64 = s_append(&mut home, "</span>");
     }
-    let c16: i64 = s_append(&mut home, "<code>pirbaba add ");
+    let c10: i64 = s_append(&mut home, "</div><p class=\"desc\">");
+    let c11: i64 = html_escape(&mut home, &ds);
+    let c12: i64 = s_append(&mut home, "</p>");
+    if string_len(&oc) > 0 {
+      let co1: i64 = s_append(&mut home, "<p class=\"meta-line\">by ");
+      let co2: i64 = html_escape(&mut home, &oc);
+      let co3: i64 = s_append(&mut home, "</p>");
+    }
+    let c16: i64 = s_append(&mut home, "<div class=\"install\"><code>pirbaba add ");
     let c17: i64 = html_escape(&mut home, &nm);
     let c18: i64 = s_append(&mut home, "@");
     let c19: i64 = html_escape(&mut home, &vr);
-    let c20: i64 = s_append(&mut home, "</code></p></div>\n");
+    let c20: i64 = s_append(&mut home, "</code><button class=\"copy\" type=\"button\" data-copy=\"pirbaba add ");
+    let c21: i64 = html_escape(&mut home, &nm);
+    let c22: i64 = s_append(&mut home, "@");
+    let c23: i64 = html_escape(&mut home, &vr);
+    let c24: i64 = s_append(&mut home, "\">Copy</button></div></article>\n");
     ui_i = ui_i + 1;
   }
-  let hc3: i64 = s_append(&mut home, "</div><p>Static read-only registry served by GitHub Pages; publishing is a git commit. / স্থির রেজিস্ট্রি — প্রকাশ git commit দিয়ে। <a href=\"https://github.com/Pirbaba-lang/pirbaba-registry\">Source / সোর্স</a></p></div><script>function filter(){var q=document.getElementById('q').value.toLowerCase();var cards=document.querySelectorAll('.card');for(var i=0;i<cards.length;i++){cards[i].style.display=cards[i].getAttribute('data-search').indexOf(q)>=0?'':'none';}}</script></body></html>\n");
+  let h19: i64 = s_append(&mut home, "</div><div class=\"empty\" id=\"empty\"><strong>No packages found · <span lang=\"bn\">কোনো প্যাকেজ পাওয়া যায়নি</span></strong>Try another word — gui, janala, <span lang=\"bn\">জানালা</span>, clap. Press <span class=\"kbd\">Esc</span> to clear.</div>");
+  let h20: i64 = s_append(&mut home, "<p class=\"count\">Tip: press <span class=\"kbd\">/</span> to search. Static read-only registry on GitHub Pages; publishing is a git commit.</p></main>");
+  let h21: i64 = s_append(&mut home, "<footer><div class=\"foot-in\"><span>Pirbaba Registry — English = <span lang=\"bn\">বাংলা</span> = Banglish</span><nav aria-label=\"Footer\"><a href=\"https://github.com/Pirbaba-lang/pirbaba-registry\">Registry source</a><a href=\"https://github.com/Pirbaba-lang/pirbaba-lang\">Language</a><a href=\"https://github.com/Pirbaba-lang\">Pirbaba-lang org</a><a href=\"keys/gui-signing.pub\">Signing key</a></nav></div></footer>");
+  let h22: i64 = s_append2(&mut home, &js);
+  let h23: i64 = s_append(&mut home, "</body></html>\n");
   let home_p: String = s_cat(&root, "/index.html");
   let hw: i64 = emit(&home_p, &home, check);
   fails = fails + hw;
-  // Per-package pages.
+  // ---- Per-package pages ----
   let mut pg_i: i64 = 0;
   while pg_i < v_len(&l_name) {
     let nm: String = v_get(&mut l_name, pg_i);
     let vr: String = v_get(&mut l_ver, pg_i);
+    let yk: String = v_get(&mut l_yank, pg_i);
     let ds: String = v_get(&mut l_desc, pg_i);
     let lc: String = v_get(&mut l_lic, pg_i);
     let sg: String = v_get(&mut l_sig, pg_i);
     let oc: String = v_get(&mut l_ownc, pg_i);
+    let mut ver_count: i64 = 0;
+    let mut vc_i: i64 = 0;
+    while vc_i < v_len(&e_name) {
+      let en0: String = v_get(&mut e_name, vc_i);
+      if s_cmp(&en0, &nm) == 0 { ver_count = ver_count + 1; }
+      vc_i = vc_i + 1;
+    }
     let mut page: String = s_new("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>");
     let p1: i64 = html_escape(&mut page, &nm);
-    let p2: i64 = s_append(&mut page, " — pirbaba-registry</title>");
+    let p2: i64 = s_append(&mut page, " ");
+    let p2b: i64 = html_escape(&mut page, &vr);
+    let p2c: i64 = s_append(&mut page, " — Pirbaba Registry</title><meta name=\"description\" content=\"");
+    let p2d: i64 = html_escape(&mut page, &ds);
+    let p2e: i64 = s_append(&mut page, "\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"Pirbaba Registry\"><meta property=\"og:title\" content=\"");
+    let p2f: i64 = html_escape(&mut page, &nm);
+    let p2g: i64 = s_append(&mut page, " — Pirbaba Registry\"><meta property=\"og:description\" content=\"");
+    let p2h: i64 = html_escape(&mut page, &ds);
+    let p2i: i64 = s_append(&mut page, "\"><meta property=\"og:url\" content=\"https://pirbaba-lang.github.io/pirbaba-registry/p/");
+    let p2j: i64 = html_escape(&mut page, &nm);
+    let p2k: i64 = s_append(&mut page, ".html\"><meta name=\"twitter:card\" content=\"summary\"><meta name=\"theme-color\" content=\"#006a4e\"><link rel=\"icon\" type=\"image/svg+xml\" href=\"../favicon.svg\">");
+    let p2l: i64 = s_append2(&mut page, &theme_js);
     let p3: i64 = s_append2(&mut page, &css);
-    let p4: i64 = s_append(&mut page, "</head><body><header><h1>");
+    let p4: i64 = s_append(&mut page, "</head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"topbar\"><div class=\"topbar-in\"><a class=\"brand\" href=\"../index.html\">");
+    let p4b: i64 = s_append2(&mut page, &logo);
+    let p4c: i64 = s_append(&mut page, "<span>Pirbaba Registry</span></a><nav class=\"nav\" aria-label=\"Main\"><a href=\"../index.html#packages\">Packages</a><a class=\"hide-sm\" href=\"https://github.com/Pirbaba-lang/pirbaba-lang\">Language</a><a class=\"hide-sm\" href=\"https://github.com/Pirbaba-lang\">GitHub</a><button class=\"toggle\" type=\"button\" onclick=\"toggleTheme()\" aria-label=\"Toggle dark mode\">◐ Theme</button></nav></div></header>");
+    let p4d: i64 = s_append(&mut page, "<main class=\"wrap\" id=\"main\"><p class=\"crumb\"><a href=\"../index.html\">Registry</a> / <a href=\"../index.html#packages\">Packages</a> / ");
+    let p4e: i64 = html_escape(&mut page, &nm);
+    let p4f: i64 = s_append(&mut page, "</p><div class=\"pkg-head\"><h1>");
     let p5: i64 = html_escape(&mut page, &nm);
-    let p6: i64 = s_append(&mut page, " ");
+    let p6: i64 = s_append(&mut page, " <span class=\"badge\">v");
     let p7: i64 = html_escape(&mut page, &vr);
+    let p7b: i64 = s_append(&mut page, "</span>");
     if string_len(&sg) > 0 {
-      let pb: i64 = s_append(&mut page, " <span class=\"badge\">✓ signed / স্বাক্ষরিত</span>");
+      let pb: i64 = s_append(&mut page, "<span class=\"badge signed\">✓ signed · <span lang=\"bn\">স্বাক্ষরিত</span></span>");
     }
-    let p8: i64 = s_append(&mut page, "</h1><p>");
+    if string_len(&sg) == 0 {
+      let pb: i64 = s_append(&mut page, "<span class=\"badge unsigned\">unsigned</span>");
+    }
+    if s_eq(&yk, "1") {
+      let pb2: i64 = s_append(&mut page, "<span class=\"badge yank\">yanked</span>");
+    }
+    let p8: i64 = s_append(&mut page, "</h1><p class=\"desc\">");
     let p9: i64 = html_escape(&mut page, &ds);
-    let p10: i64 = s_append(&mut page, "</p></header><div class=\"wrap\"><p><a href=\"../index.html\">← All packages / সব প্যাকেজ</a></p><h2>Install / ইনস্টল</h2><pre>export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry\npirbaba add ");
+    let p10: i64 = s_append(&mut page, "</p></div><div class=\"pkg-grid\"><div>");
+    let p10b: i64 = s_append(&mut page, "<section class=\"panel\"><h2>Install · <span lang=\"bn\">ইনস্টল</span></h2><div class=\"term\" style=\"max-width:none\"><button class=\"copy\" type=\"button\" data-copy=\"export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry&#10;pirbaba add ");
     let p11: i64 = html_escape(&mut page, &nm);
     let p12: i64 = s_append(&mut page, "@");
     let p13: i64 = html_escape(&mut page, &vr);
-    let p14: i64 = s_append(&mut page, "\npirbaba fetch</pre><p>");
-    if string_len(&lc) > 0 {
-      let p15: i64 = s_append(&mut page, "License / লাইসেন্স: ");
-      let p16: i64 = html_escape(&mut page, &lc);
-      let p17: i64 = s_append(&mut page, "<br>");
-    }
-    if string_len(&oc) > 0 {
-      let p18: i64 = s_append(&mut page, "Owners / মালিক: ");
-      let p19: i64 = html_escape(&mut page, &oc);
-      let p20: i64 = s_append(&mut page, "<br>");
-    }
-    let p21: i64 = s_append(&mut page, "<a href=\"../index/");
-    let p22: i64 = html_escape(&mut page, &nm);
-    let p23: i64 = s_append(&mut page, "\">index</a> · <a href=\"../owners/");
-    let p24: i64 = html_escape(&mut page, &nm);
-    let p25: i64 = s_append(&mut page, "\">owners</a></p><h2>Versions / সংস্করণ</h2><table><tr><th>version</th><th>yanked</th><th>checksum</th><th>signature</th><th>meta</th></tr>\n");
+    let p13b: i64 = s_append(&mut page, "&#10;pirbaba fetch\">Copy</button><pre>export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry\npirbaba add ");
+    let p13c: i64 = html_escape(&mut page, &nm);
+    let p13d: i64 = s_append(&mut page, "@");
+    let p13e: i64 = html_escape(&mut page, &vr);
+    let p14: i64 = s_append(&mut page, "\npirbaba fetch</pre></div></section>");
+    let p14b: i64 = s_append(&mut page, "<section class=\"panel\"><h2>Versions · <span lang=\"bn\">সংস্করণ</span></h2><div class=\"tablewrap\"><table><caption class=\"skip\">All published versions</caption><thead><tr><th scope=\"col\">Version</th><th scope=\"col\">Status</th><th scope=\"col\">Checksum</th><th scope=\"col\">Signature</th><th scope=\"col\">Meta</th></tr></thead><tbody>\n");
     let mut ei3: i64 = 0;
     while ei3 < v_len(&e_name) {
       let en: String = v_get(&mut e_name, ei3);
@@ -1523,23 +1635,36 @@ fn main() -> i64 {
         let ey: String = v_get(&mut e_yank, ei3);
         let es: String = v_get(&mut e_sum, ei3);
         let eg: String = v_get(&mut e_sig, ei3);
-        let r1: i64 = s_append(&mut page, "<tr><td>");
+        if s_cmp(&ev, &vr) == 0 {
+          let r0: i64 = s_append(&mut page, "<tr class=\"latest\"><td class=\"mono\"><strong>");
+        }
+        if s_cmp(&ev, &vr) != 0 {
+          let r0: i64 = s_append(&mut page, "<tr><td class=\"mono\">");
+        }
         let r2: i64 = html_escape(&mut page, &ev);
+        if s_cmp(&ev, &vr) == 0 {
+          let r2b: i64 = s_append(&mut page, "</strong> <span class=\"badge signed\">latest</span>");
+        }
         let r3: i64 = s_append(&mut page, "</td><td>");
         if s_eq(&ey, "1") {
           let r4: i64 = s_append(&mut page, "<span class=\"badge yank\">yanked</span>");
         }
         if s_eq(&ey, "1") == false {
-          let r4: i64 = s_append(&mut page, "no");
+          let r4: i64 = s_append(&mut page, "<span class=\"badge\">active</span>");
         }
-        let r5: i64 = s_append(&mut page, "</td><td>");
-        let r6: i64 = html_escape(&mut page, &es);
-        let r7: i64 = s_append(&mut page, "</td><td>");
+        let r5: i64 = s_append(&mut page, "</td><td class=\"mono\" title=\"");
+        let r5b: i64 = html_escape(&mut page, &es);
+        let r5c: i64 = s_append(&mut page, "\">");
+        let r6: i64 = append_trunc(&mut page, &es, 15);
+        let r7: i64 = s_append(&mut page, "</td><td class=\"mono\"");
         if string_len(&eg) > 0 {
-          let r8: i64 = html_escape(&mut page, &eg);
+          let r7b: i64 = s_append(&mut page, " title=\"");
+          let r7c: i64 = html_escape(&mut page, &eg);
+          let r7d: i64 = s_append(&mut page, "\">✓ ");
+          let r8: i64 = append_trunc(&mut page, &eg, 18);
         }
         if string_len(&eg) == 0 {
-          let r8: i64 = s_append(&mut page, "unsigned");
+          let r8: i64 = s_append(&mut page, "><span class=\"badge unsigned\">unsigned</span>");
         }
         let r9: i64 = s_append(&mut page, "</td><td><a href=\"../packages/");
         let r10: i64 = html_escape(&mut page, &nm);
@@ -1549,8 +1674,7 @@ fn main() -> i64 {
       }
       ei3 = ei3 + 1;
     }
-    let p26: i64 = s_append(&mut page, "</table>");
-    // README excerpt (first 1500 bytes of latest version).
+    let p26: i64 = s_append(&mut page, "</tbody></table></div></section>");
     let rd0: String = s_join3(&root, "/", &nm);
     let rd1: String = s_join3(&rd0, "/", &vr);
     let rd2: String = s_cat(&rd1, "/README.md");
@@ -1559,13 +1683,42 @@ fn main() -> i64 {
       let mut excerpt: String = string_new();
       let xi: i64 = string_init(&mut excerpt);
       let mut cap: i64 = string_len(&readme);
-      if cap > 1500 { cap = 1500; }
+      if cap > 2500 { cap = 2500; }
       let xa: bool = string_append_range(&mut excerpt, &readme, 0, cap);
-      let p27: i64 = s_append(&mut page, "<h2>README (excerpt)</h2><pre>");
+      let p27: i64 = s_append(&mut page, "<section class=\"panel\"><h2>README (excerpt)</h2><pre class=\"readme\">");
       let p28: i64 = html_escape(&mut page, &excerpt);
-      let p29: i64 = s_append(&mut page, "</pre>");
+      let p29: i64 = s_append(&mut page, "</pre></section>");
     }
-    let p30: i64 = s_append(&mut page, "</div></body></html>\n");
+    let p30: i64 = s_append(&mut page, "</div><aside class=\"panel aside\" aria-label=\"Package metadata\"><h2>About</h2><dl>");
+    let p31: i64 = s_append(&mut page, "<div><dt>Latest version</dt><dd>");
+    let p32: i64 = html_escape(&mut page, &vr);
+    let p33: i64 = s_append(&mut page, "</dd></div><div><dt>Versions</dt><dd>");
+    let p34: i64 = append_num(&mut page, ver_count);
+    let p35: i64 = s_append(&mut page, "</dd></div>");
+    if string_len(&lc) > 0 {
+      let p36: i64 = s_append(&mut page, "<div><dt>License · <span lang=\"bn\">লাইসেন্স</span></dt><dd>");
+      let p37: i64 = html_escape(&mut page, &lc);
+      let p38: i64 = s_append(&mut page, "</dd></div>");
+    }
+    let p39: i64 = s_append(&mut page, "<div><dt>Owners · <span lang=\"bn\">মালিক</span></dt><dd>");
+    if string_len(&oc) > 0 {
+      let p40: i64 = html_escape(&mut page, &oc);
+    }
+    if string_len(&oc) == 0 {
+      let p40: i64 = s_append(&mut page, "— not listed");
+    }
+    let p41: i64 = s_append(&mut page, "</dd></div><div><dt>Registry files</dt><dd><a href=\"../index/");
+    let p42: i64 = html_escape(&mut page, &nm);
+    let p43: i64 = s_append(&mut page, "\">index</a> · <a href=\"../owners/");
+    let p44: i64 = html_escape(&mut page, &nm);
+    let p45: i64 = s_append(&mut page, "\">owners</a> · <a href=\"../packages/");
+    let p46: i64 = html_escape(&mut page, &nm);
+    let p47: i64 = s_append(&mut page, "/");
+    let p48: i64 = html_escape(&mut page, &vr);
+    let p49: i64 = s_append(&mut page, "/meta\">meta</a></dd></div></dl></aside></div></main>");
+    let p50: i64 = s_append(&mut page, "<footer><div class=\"foot-in\"><span>Pirbaba Registry — English = <span lang=\"bn\">বাংলা</span> = Banglish</span><nav aria-label=\"Footer\"><a href=\"../index.html#packages\">All packages</a><a href=\"https://github.com/Pirbaba-lang/pirbaba-registry\">Registry source</a><a href=\"https://github.com/Pirbaba-lang\">Pirbaba-lang org</a></nav></div></footer>");
+    let p51: i64 = s_append2(&mut page, &js);
+    let p52: i64 = s_append(&mut page, "</body></html>\n");
     let pdir2: String = s_cat(&root, "/p");
     let page_name: String = s_cat(&nm, ".html");
     let page_p: String = s_join3(&pdir2, "/", &page_name);
@@ -1573,6 +1726,41 @@ fn main() -> i64 {
     fails = fails + pw;
     pg_i = pg_i + 1;
   }
+  // ---- 404 / favicon / sitemap / robots (generated) ----
+  let mut nf: String = s_new("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Not found — Pirbaba Registry</title><meta name=\"description\" content=\"Page not found in the Pirbaba package registry.\"><meta name=\"theme-color\" content=\"#006a4e\"><link rel=\"icon\" type=\"image/svg+xml\" href=\"/pirbaba-registry/favicon.svg\">");
+  let nf1: i64 = s_append2(&mut nf, &theme_js);
+  let nf2: i64 = s_append2(&mut nf, &css);
+  let nf3: i64 = s_append(&mut nf, "</head><body><header class=\"topbar\"><div class=\"topbar-in\"><a class=\"brand\" href=\"/pirbaba-registry/index.html\">");
+  let nf4: i64 = s_append2(&mut nf, &logo);
+  let nf5: i64 = s_append(&mut nf, "<span>Pirbaba Registry</span></a><nav class=\"nav\" aria-label=\"Main\"><a href=\"/pirbaba-registry/index.html#packages\">Packages</a><button class=\"toggle\" type=\"button\" onclick=\"toggleTheme()\" aria-label=\"Toggle dark mode\">◐ Theme</button></nav></div></header>");
+  let nf6: i64 = s_append(&mut nf, "<main class=\"wrap\"><div class=\"empty\" style=\"display:block\"><strong>404 — page not found · <span lang=\"bn\">পেজ পাওয়া যায়নি</span></strong>The package or page you asked for is not in this registry.<br><br><a href=\"/pirbaba-registry/index.html#packages\">Browse all packages →</a></div></main>");
+  let nf7: i64 = s_append2(&mut nf, &js);
+  let nf8: i64 = s_append(&mut nf, "</body></html>\n");
+  let nf_p: String = s_cat(&root, "/404.html");
+  let nfw: i64 = emit(&nf_p, &nf, check);
+  fails = fails + nfw;
+  let mut fav: String = s_new("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 96 96\">");
+  let fv1: i64 = s_append(&mut fav, "<rect width=\"96\" height=\"96\" rx=\"18\" fill=\"#06231a\"/><rect x=\"16\" y=\"12\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#006a4e\"/><rect x=\"33\" y=\"12\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#00a86b\"/><rect x=\"50\" y=\"12\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#2ee6a8\"/><rect x=\"67\" y=\"12\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#2ee6a8\"/><rect x=\"16\" y=\"29\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#006a4e\"/><rect x=\"33\" y=\"29\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#00a86b\"/><rect x=\"67\" y=\"29\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#2ee6a8\"/><rect x=\"16\" y=\"46\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#006a4e\"/><rect x=\"33\" y=\"46\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#00a86b\"/><rect x=\"50\" y=\"46\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#2ee6a8\"/><rect x=\"67\" y=\"46\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#f42a41\"/><rect x=\"16\" y=\"63\" width=\"13\" height=\"13\" rx=\"3\" fill=\"#006a4e\"/></svg>\n");
+  let fav_p: String = s_cat(&root, "/favicon.svg");
+  let favw: i64 = emit(&fav_p, &fav, check);
+  fails = fails + favw;
+  let mut sm: String = s_new("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n<url><loc>https://pirbaba-lang.github.io/pirbaba-registry/</loc></url>\n");
+  let mut sm_i: i64 = 0;
+  while sm_i < v_len(&l_name) {
+    let nm2: String = v_get(&mut l_name, sm_i);
+    let sm1: i64 = s_append(&mut sm, "<url><loc>https://pirbaba-lang.github.io/pirbaba-registry/p/");
+    let sm2: i64 = html_escape(&mut sm, &nm2);
+    let sm3: i64 = s_append(&mut sm, ".html</loc></url>\n");
+    sm_i = sm_i + 1;
+  }
+  let sm4: i64 = s_append(&mut sm, "</urlset>\n");
+  let sm_p: String = s_cat(&root, "/sitemap.xml");
+  let smw: i64 = emit(&sm_p, &sm, check);
+  fails = fails + smw;
+  let robots: String = s_new("User-agent: *\nAllow: /\nSitemap: https://pirbaba-lang.github.io/pirbaba-registry/sitemap.xml\n");
+  let rb_p: String = s_cat(&root, "/robots.txt");
+  let rbw: i64 = emit(&rb_p, &robots, check);
+  fails = fails + rbw;
   print("search tokens: ");
   println_i64(v_len(&tokens));
   if check == 1 {
