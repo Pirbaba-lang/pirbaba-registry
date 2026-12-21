@@ -1,0 +1,10 @@
+# Pirbaba (.prr) is not in GitHub Linguist yet; future-proofing.
+# Generated static tree + package snapshots are data, not source.
+*.prr linguist-language=Pirbaba
+index/** linguist-detectable=false
+packages/** linguist-detectable=false
+owners/** linguist-detectable=false
+search/** linguist-detectable=false
+gui/** linguist-detectable=false
+gui_win32/** linguist-detectable=false
+gui_cocoa/** linguist-detectable=false

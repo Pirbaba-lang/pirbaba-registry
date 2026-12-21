@@ -1,0 +1,912 @@
+use std;
+// build_static.prr — generate the static HTTP registry tree
+// (index/ packages/ owners/ search/) from the local-format
+// package trees (<name>/<version>/ + .pirbaba-* stamps).
+// Pirbaba rewrite of the former build_static.py (depth15,
+// user order: registry tooling in Pirbaba, not Python);
+// output is byte-identical to the Python version (proven by
+// diff -r on regenerated trees).
+//
+// Usage: pirbaba build scripts/build_static.prr /tmp/build_static
+//        /tmp/build_static [registry-root]   (default ".")
+//
+// Std gaps hit (reported to pirbaba-lang): no mkdir/rmdir/
+// remove-tree in std — raw syscalls below (83/84) with
+// NUL-terminated path copies.
+
+fn s_new(t: &str) -> String {
+  let mut s: String = string_new();
+  let i: i64 = string_init(&mut s);
+  let p: bool = string_push_str(&mut s, t);
+  return s;
+}
+fn s_clone(a: &String) -> String {
+  let mut s: String = string_new();
+  let i: i64 = string_init(&mut s);
+  let mut j: i64 = 0;
+  while j < string_len(a) {
+    let p: bool = string_push_byte(&mut s, string_byte_at(a, j));
+    j = j + 1;
+  }
+  return s;
+}
+fn s_assign(dst: &mut String, src: &String) -> i64 {
+  let c: i64 = string_clear(dst);
+  let mut j: i64 = 0;
+  while j < string_len(src) {
+    let p: bool = string_push_byte(dst, string_byte_at(src, j));
+    j = j + 1;
+  }
+  return string_len(dst);
+}
+fn s_append(dst: &mut String, b: &str) -> i64 {
+  let p: bool = string_push_str(dst, b);
+  return string_len(dst);
+}
+fn s_append2(dst: &mut String, src: &String) -> i64 {
+  let mut j: i64 = 0;
+  while j < string_len(src) {
+    let p: bool = string_push_byte(dst, string_byte_at(src, j));
+    j = j + 1;
+  }
+  return string_len(dst);
+}
+fn s_cat(a: &String, b: &str) -> String {
+  let mut s: String = s_clone(a);
+  let p: bool = string_push_str(&mut s, b);
+  return s;
+}
+fn s_cat2(a: &String, b: &String) -> String {
+  let mut s: String = s_clone(a);
+  let p: bool = string_append_range(&mut s, b, 0, string_len(b));
+  return s;
+}
+fn s_join3(a: &String, mid: &str, b: &String) -> String {
+  let mut s: String = s_cat(a, mid);
+  let p: bool = string_append_range(&mut s, b, 0, string_len(b));
+  return s;
+}
+fn s_path3(root: &String, mid: &str, b: &String) -> String {
+  let mut s: String = s_cat(root, "/");
+  let p: bool = string_push_str(&mut s, mid);
+  let p2: bool = string_push_str(&mut s, "/");
+  let p3: bool = string_append_range(&mut s, b, 0, string_len(b));
+  return s;
+}
+fn s_eq(a: &String, b: &str) -> bool { return string_eq_str(a, b); }
+fn s_cmp(a: &String, b: &String) -> i64 {
+  let mut i: i64 = 0;
+  let la: i64 = string_len(a);
+  let lb: i64 = string_len(b);
+  while i < la {
+    if i >= lb { return 1; }
+    let ba: i64 = string_byte_at(a, i);
+    let bb: i64 = string_byte_at(b, i);
+    if ba < bb { return 0 - 1; }
+    if ba > bb { return 1; }
+    i = i + 1;
+  }
+  if la < lb { return 0 - 1; }
+  return 0;
+}
+fn s_trim(a: &String) -> String {
+  let mut lo: i64 = 0;
+  let mut hi: i64 = string_len(a);
+  while lo < hi {
+    let b: i64 = string_byte_at(a, lo);
+    if b == 32 { lo = lo + 1; } else { if b == 10 { lo = lo + 1; } else { if b == 13 { lo = lo + 1; } else { if b == 9 { lo = lo + 1; } else { lo = hi; } } } }
+  }
+  // recompute lo properly (loop above exits by lo=hi sentinel trick is
+  // wrong for all-space; redo simple):
+  lo = 0;
+  let mut go: i64 = 1;
+  while go == 1 {
+    if lo >= hi { go = 0; }
+    if go == 1 {
+      let b2: i64 = string_byte_at(a, lo);
+      if b2 == 32 { lo = lo + 1; } else { if b2 == 10 { lo = lo + 1; } else { if b2 == 13 { lo = lo + 1; } else { if b2 == 9 { lo = lo + 1; } else { go = 0; } } } }
+    }
+  }
+  go = 1;
+  while go == 1 {
+    if hi <= lo { go = 0; }
+    if go == 1 {
+      let b3: i64 = string_byte_at(a, hi - 1);
+      if b3 == 32 { hi = hi - 1; } else { if b3 == 10 { hi = hi - 1; } else { if b3 == 13 { hi = hi - 1; } else { if b3 == 9 { hi = hi - 1; } else { go = 0; } } } }
+    }
+  }
+  let mut s: String = string_new();
+  let i: i64 = string_init(&mut s);
+  let mut j: i64 = lo;
+  while j < hi {
+    let p: bool = string_push_byte(&mut s, string_byte_at(a, j));
+    j = j + 1;
+  }
+  return s;
+}
+fn s_lower(a: &String) -> String {
+  let mut s: String = string_new();
+  let i0: i64 = string_init(&mut s);
+  let mut i: i64 = 0;
+  while i < string_len(a) {
+    let mut b: i64 = string_byte_at(a, i);
+    if b >= 65 { if b <= 90 { b = b + 32; } }
+    let p: bool = string_push_byte(&mut s, b);
+    i = i + 1;
+  }
+  return s;
+}
+fn s_contains(a: &String, needle: &String) -> bool {
+  let la: i64 = string_len(a);
+  let ln: i64 = string_len(needle);
+  if ln == 0 { return true; }
+  let mut i: i64 = 0;
+  while i + ln <= la {
+    let mut ok: i64 = 1;
+    let mut j: i64 = 0;
+    while j < ln {
+      if string_byte_at(a, i + j) != string_byte_at(needle, j) { ok = 0; }
+      j = j + 1;
+    }
+    if ok == 1 { return true; }
+    i = i + 1;
+  }
+  return false;
+}
+fn s_starts(a: &String, pre: &str) -> bool {
+  let lp: i64 = pre.len();
+  if string_len(a) < lp { return false; }
+  let mut i: i64 = 0;
+  while i < lp {
+    let mut pb: i64 = 0;
+    unsafe { pb = load8(str_ptr(pre), i); }
+    if string_byte_at(a, i) != pb { return false; }
+    i = i + 1;
+  }
+  return true;
+}
+fn s_ends(a: &String, suf: &str) -> bool {
+  let ls: i64 = suf.len();
+  let la: i64 = string_len(a);
+  if la < ls { return false; }
+  let mut i: i64 = 0;
+  while i < ls {
+    let mut sb: i64 = 0;
+    unsafe { sb = load8(str_ptr(suf), i); }
+    if string_byte_at(a, la - ls + i) != sb { return false; }
+    i = i + 1;
+  }
+  return true;
+}
+
+// StrList: newline-free string list (blob + offset/len vecs).
+// std gap: Vec<String> has no non-mutating element read
+// (vec_get_ref moves out + zeroes the slot; fields private),
+// so registry tooling carries its own list type.
+struct StrList { blob: String, starts: Vec<i64>, lens: Vec<i64> }
+fn v_new() -> StrList {
+  let mut b: String = string_new();
+  let bi: i64 = string_init(&mut b);
+  let mut st: Vec<i64> = vec_new::<i64>();
+  let si: i64 = vec_init(&mut st);
+  let mut ln: Vec<i64> = vec_new::<i64>();
+  let li: i64 = vec_init(&mut ln);
+  return StrList { blob: b, starts: st, lens: ln };
+}
+fn v_len(v: &StrList) -> i64 { return vec_len(&v.starts); }
+fn v_push(v: &mut StrList, s: &String) -> i64 {
+  let start: i64 = string_len(&v.blob);
+  let p1: i64 = vec_push(&mut v.starts, start);
+  let p2: i64 = vec_push(&mut v.lens, string_len(s));
+  let mut j: i64 = 0;
+  while j < string_len(s) {
+    let p: bool = string_push_byte(&mut v.blob, string_byte_at(s, j));
+    j = j + 1;
+  }
+  return v_len(v);
+}
+fn v_get(v: &mut StrList, i: i64) -> String {
+  let mut s: String = string_new();
+  let si: i64 = string_init(&mut s);
+  let start: i64 = vec_at(&v.starts, i);
+  let len: i64 = vec_at(&v.lens, i);
+  let mut j: i64 = 0;
+  while j < len {
+    let p: bool = string_push_byte(&mut s, string_byte_at(&v.blob, start + j));
+    j = j + 1;
+  }
+  return s;
+}
+fn v_set(v: &mut StrList, i: i64, s: &String) -> i64 {
+  // Rebuild (lists here are small).
+  let mut nv: StrList = v_new();
+  let mut j: i64 = 0;
+  while j < v_len(v) {
+    if j == i {
+      let p: i64 = v_push(&mut nv, s);
+    } else {
+      let old: String = v_get(v, j);
+      let p2: i64 = v_push(&mut nv, &old);
+    }
+    j = j + 1;
+  }
+  let mut k: i64 = 0;
+  let c1: i64 = string_clear(&mut v.blob);
+  let c2: i64 = vec_clear(&mut v.starts);
+  let c3: i64 = vec_clear(&mut v.lens);
+  while k < v_len(&nv) {
+    let e: String = v_get(&mut nv, k);
+    let p3: i64 = v_push(v, &e);
+    k = k + 1;
+  }
+  return 0;
+}
+fn v_sort(v: &mut StrList) -> i64 {
+  let n: i64 = v_len(v);
+  let mut i: i64 = 0;
+  while i < n {
+    let mut j: i64 = 0;
+    while j + 1 < n - i {
+      let a: String = v_get(v, j);
+      let b: String = v_get(v, j + 1);
+      if s_cmp(&a, &b) > 0 {
+        let s1: i64 = v_set(v, j, &b);
+        let s2: i64 = v_set(v, j + 1, &a);
+      }
+      j = j + 1;
+    }
+    i = i + 1;
+  }
+  return 0;
+}
+fn v_push_str(v: &mut StrList, t: &str) -> i64 {
+  let s: String = s_new(t);
+  return v_push(v, &s);
+}
+fn v_contains(v: &mut StrList, s: &String) -> bool {
+  let mut i: i64 = 0;
+  while i < v_len(v) {
+    let a: String = v_get(v, i);
+    if s_cmp(&a, s) == 0 { return true; }
+    i = i + 1;
+  }
+  return false;
+}
+
+// Version compare: numeric dot parts (0.14.3 < 0.14.10).
+fn ver_part(v: &String, idx: i64) -> i64 {
+  let mut part: i64 = 0;
+  let mut val: i64 = 0;
+  let mut i: i64 = 0;
+  while i <= string_len(v) {
+    let mut b: i64 = 46;
+    if i < string_len(v) { b = string_byte_at(v, i); }
+    if b == 46 {
+      if part == idx { return val; }
+      part = part + 1;
+      val = 0;
+    } else {
+      if b >= 48 { if b <= 57 { val = val * 10 + (b - 48); } }
+    }
+    i = i + 1;
+  }
+  return 0;
+}
+fn ver_cmp(a: &String, b: &String) -> i64 {
+  let mut i: i64 = 0;
+  while i < 6 {
+    let pa: i64 = ver_part(a, i);
+    let pb: i64 = ver_part(b, i);
+    if pa < pb { return 0 - 1; }
+    if pa > pb { return 1; }
+    i = i + 1;
+  }
+  return s_cmp(a, b);
+}
+fn v_sort_ver(v: &mut StrList) -> i64 {
+  let n: i64 = v_len(v);
+  let mut i: i64 = 0;
+  while i < n {
+    let mut j: i64 = 0;
+    while j + 1 < n - i {
+      let a: String = v_get(v, j);
+      let b: String = v_get(v, j + 1);
+      if ver_cmp(&a, &b) > 0 {
+        let s1: i64 = v_set(v, j, &b);
+        let s2: i64 = v_set(v, j + 1, &a);
+      }
+      j = j + 1;
+    }
+    i = i + 1;
+  }
+  return 0;
+}
+
+// String bytes are not NUL-terminated; std fs calls take
+// &str and pass str_ptr to syscalls, so ensure a NUL byte
+// sits just past len before every fs call (std gap repro:
+// path_is_dir on a dynamic path intermittently false).
+fn nul_clone(path: &String) -> String {
+  let mut c: String = s_clone(path);
+  let p: bool = string_push_byte(&mut c, 0);
+  let t: i64 = string_truncate(&mut c, string_len(path));
+  return c;
+}
+fn is_dir(path: &String) -> bool {
+  let c: String = nul_clone(path);
+  return path_is_dir(string_as_str(&c));
+}
+fn exists(path: &String) -> bool {
+  let c: String = nul_clone(path);
+  return file_exists(string_as_str(&c));
+}
+fn list_dir(path: &String, out: &mut StrList) -> i64 {
+  let mut d: DirReader = dir_reader_new();
+  let pc: String = nul_clone(path);
+  let opened: Result<i64, i64> = dir_open(string_as_str(&pc), &mut d);
+  let mut go: i64 = 1;
+  let mut count: i64 = 0;
+  match opened { Ok(v) => { } Err(e) => { return 0 - 1; } }
+  while go == 1 {
+    let mut name: String = string_new();
+    let ni: i64 = string_init(&mut name);
+    let step: Result<bool, i64> = dir_next(&mut d, &mut name);
+    let mut more: i64 = 0;
+    match step { Ok(v) => { if v { more = 1; } } Err(e) => { go = 0; } }
+    if more == 0 { go = 0; }
+    if more == 1 {
+      let p: i64 = v_push(out, &name);
+      count = count + 1;
+    }
+  }
+  let closed: i64 = dir_close(&mut d);
+  return count;
+}
+// Filesystem: mkdir/rmdir are not in std (gap) — raw syscalls.
+fn sys_path(num: i64, path: &String, mode: i64) -> i64 {
+  let mut c: String = s_clone(path);
+  let p: bool = string_push_byte(&mut c, 0);
+  let mut r: i64 = 0;
+  unsafe { r = syscall(num, string_data_ptr(&c), mode, 0); }
+  return r;
+}
+fn mkdir_p(path: &String) -> i64 {
+  // mkdir each prefix (ignore EEXIST).
+  let mut i: i64 = 1;
+  while i <= string_len(path) {
+    let mut b: i64 = 47;
+    if i < string_len(path) { b = string_byte_at(path, i); }
+    if b == 47 {
+      let mut pre: String = string_new();
+      let si: i64 = string_init(&mut pre);
+      let ap: bool = string_append_range(&mut pre, path, 0, i);
+      if string_len(&pre) > 0 {
+        if s_eq(&pre, ".") == false {
+          let r: i64 = sys_path(83, &pre, 493);
+        }
+      }
+    }
+    i = i + 1;
+  }
+  return 0;
+}
+fn remove_tree(path: &String) -> i64 {
+  if is_dir(path) {
+    let mut names: StrList = v_new();
+    let r: i64 = list_dir(path, &mut names);
+    let mut i: i64 = 0;
+    while i < v_len(&names) {
+      let nm: String = v_get(&mut names, i);
+      if s_eq(&nm, ".") == false {
+        if s_eq(&nm, "..") == false {
+          let child: String = s_join3(path, "/", &nm);
+          let rc: i64 = remove_tree(&child);
+        }
+      }
+      i = i + 1;
+    }
+    let rr: i64 = sys_path(84, path, 0);
+    return rr;
+  }
+  if exists(path) {
+    let pc2: String = nul_clone(path);
+    let fr: bool = file_remove(string_as_str(&pc2));
+  }
+  return 0;
+}
+fn read_trim(path: &String, dst: &mut String) -> i64 {
+  let mut out: String = string_new();
+  let oi: i64 = string_init(&mut out);
+  let pc3: String = nul_clone(path);
+  let r: Result<i64, i64> = file_read(string_as_str(&pc3), &mut out);
+  let t: String = s_trim(&out);
+  let mut j: i64 = 0;
+  while j < string_len(&t) {
+    let p: bool = string_push_byte(dst, string_byte_at(&t, j));
+    j = j + 1;
+  }
+  return string_len(dst);
+}
+fn read_trim_new(path: &String) -> String {
+  let mut s: String = string_new();
+  let si: i64 = string_init(&mut s);
+  let n: i64 = read_trim(path, &mut s);
+  return s;
+}
+fn write_str(path: &String, content: &String) -> i64 {
+  // parent dirs
+  let mut last: i64 = 0 - 1;
+  let mut i: i64 = 0;
+  while i < string_len(path) {
+    if string_byte_at(path, i) == 47 { last = i; }
+    i = i + 1;
+  }
+  if last > 0 {
+    let mut dir: String = string_new();
+    let si: i64 = string_init(&mut dir);
+    let ap: bool = string_append_range(&mut dir, path, 0, last);
+    let m: i64 = mkdir_p(&dir);
+  }
+  let mut ptr: i64 = 0;
+  unsafe { ptr = string_data_ptr(content); }
+  let pc4: String = nul_clone(path);
+  let r: Result<i64, i64> = file_write_bytes(string_as_str(&pc4),
+    ptr, string_len(content));
+  match r { Ok(v) => { return v; } Err(e) => { return e; } }
+}
+fn copy_file(src: &String, dst: &String) -> i64 {
+  let mut out: String = string_new();
+  let oi: i64 = string_init(&mut out);
+  let pc5: String = nul_clone(src);
+  let r: Result<i64, i64> = file_read(string_as_str(&pc5), &mut out);
+  return write_str(dst, &out);
+}
+
+// Walk package version dir: relative file paths, skip dot
+// dirs and .pirbaba-* stamps (mirrors the Python version).
+fn walk_files(base: &String, rel: &String, out: &mut StrList) -> i64 {
+  let mut dir: String = s_clone(base);
+  if string_len(rel) > 0 { dir = s_join3(base, "/", rel); }
+  let mut names: StrList = v_new();
+  let r: i64 = list_dir(&dir, &mut names);
+  let srt: i64 = v_sort(&mut names);
+  let mut i: i64 = 0;
+  while i < v_len(&names) {
+    let nm: String = v_get(&mut names, i);
+    let mut child_rel: String = s_clone(&nm);
+    if string_len(rel) > 0 { child_rel = s_join3(rel, "/", &nm); }
+    let child: String = s_join3(base, "/", &child_rel);
+    if is_dir(&child) {
+      if s_starts(&nm, ".") == false {
+        let rc: i64 = walk_files(base, &child_rel, out);
+      }
+    } else {
+      if s_starts(&nm, ".pirbaba-") == false {
+        let p: i64 = v_push(out, &child_rel);
+      }
+    }
+    i = i + 1;
+  }
+  return 0;
+}
+fn want_file(rel: &String) -> bool {
+  if s_eq(rel, "LICENSE") { return true; }
+  if s_ends(rel, "/LICENSE") { return true; }
+  if s_ends(rel, ".prr") { return true; }
+  if s_ends(rel, ".toml") { return true; }
+  if s_ends(rel, ".md") { return true; }
+  if s_ends(rel, ".txt") { return true; }
+  return false;
+}
+fn is_skip_dir(name: &String) -> bool {
+  if s_eq(name, "index") { return true; }
+  if s_eq(name, "packages") { return true; }
+  if s_eq(name, "owners") { return true; }
+  if s_eq(name, "search") { return true; }
+  if s_eq(name, "scripts") { return true; }
+  if s_eq(name, "docs") { return true; }
+  if s_eq(name, "keys") { return true; }
+  if s_starts(name, ".") { return true; }
+  return false;
+}
+// Split owners file into comma-joined + newline-joined forms.
+fn owners_forms(raw: &String, comma: &mut String, lines: &mut String) -> i64 {
+  let mut i: i64 = 0;
+  let mut start: i64 = 0;
+  let mut first: i64 = 1;
+  while i <= string_len(raw) {
+    let mut b: i64 = 10;
+    if i < string_len(raw) { b = string_byte_at(raw, i); }
+    if b == 10 {
+      if i > start {
+        let mut line: String = string_new();
+        let si: i64 = string_init(&mut line);
+        let ap: bool = string_append_range(&mut line, raw, start, i - start);
+        let t: String = s_trim(&line);
+        if string_len(&t) > 0 {
+          if first == 0 {
+            let p1: bool = string_push_str(comma, ",");
+            let p2: bool = string_push_str(lines, "\n");
+          }
+          first = 0;
+          let p3: bool = string_append_range(comma, &t, 0, string_len(&t));
+          let p4: bool = string_append_range(lines, &t, 0, string_len(&t));
+        }
+      }
+      start = i + 1;
+    }
+    i = i + 1;
+  }
+  return 0;
+}
+// Tokenize lowercased text on [^a-z0-9_-], min len 2.
+fn add_tokens(text: &String, tokens: &mut StrList) -> i64 {
+  let low: String = s_lower(text);
+  let mut i: i64 = 0;
+  let mut start: i64 = 0 - 1;
+  while i <= string_len(&low) {
+    let mut b: i64 = 32;
+    if i < string_len(&low) { b = string_byte_at(&low, i); }
+    let mut ok: i64 = 0;
+    if b >= 97 { if b <= 122 { ok = 1; } }
+    if b >= 48 { if b <= 57 { ok = 1; } }
+    if b == 95 { ok = 1; }
+    if b == 45 { ok = 1; }
+    if ok == 1 {
+      if start < 0 { start = i; }
+    } else {
+      if start >= 0 {
+        if i - start >= 2 {
+          let mut tok: String = string_new();
+          let si: i64 = string_init(&mut tok);
+          let ap: bool = string_append_range(&mut tok, &low, start, i - start);
+          if v_contains(tokens, &tok) == false {
+            let p: i64 = v_push(tokens, &tok);
+          }
+        }
+        start = 0 - 1;
+      }
+    }
+    i = i + 1;
+  }
+  return 0;
+}
+
+fn main() -> i64 {
+  let mut root: String = s_new(".");
+  if args_count() > 1 {
+    let mut a: String = string_new();
+    let ai: i64 = string_init(&mut a);
+    let ok: bool = arg_copy(1, &mut a);
+    if string_len(&a) > 0 { let asg: i64 = s_assign(&mut root, &a); }
+  }
+  // Collect entries (parallel vecs).
+  let mut e_name: StrList = v_new();
+  let mut e_ver: StrList = v_new();
+  let mut e_sum: StrList = v_new();
+  let mut e_yank: StrList = v_new();
+  let mut e_desc: StrList = v_new();
+  let mut e_lic: StrList = v_new();
+  let mut e_sig: StrList = v_new();
+  let mut e_ownc: StrList = v_new();
+  let mut e_ownl: StrList = v_new();
+  let mut e_files: StrList = v_new();
+
+  let mut top: StrList = v_new();
+  let tr: i64 = list_dir(&root, &mut top);
+  let ts: i64 = v_sort(&mut top);
+  let mut ti: i64 = 0;
+  while ti < v_len(&top) {
+    let name: String = v_get(&mut top, ti);
+    let pdir: String = s_join3(&root, "/", &name);
+    if is_skip_dir(&name) == false {
+      if is_dir(&pdir) {
+        // owners
+        let mut own_raw: String = string_new();
+        let oi: i64 = string_init(&mut own_raw);
+        let own_path: String = s_cat(&pdir, "/.pirbaba-owners");
+        let own_pc: String = nul_clone(&own_path);
+        let orr: Result<i64, i64> = file_read(string_as_str(&own_pc), &mut own_raw);
+        let mut ownc: String = string_new();
+        let oc: i64 = string_init(&mut ownc);
+        let mut ownl: String = string_new();
+        let ol: i64 = string_init(&mut ownl);
+        let of: i64 = owners_forms(&own_raw, &mut ownc, &mut ownl);
+        // versions
+        let mut vers: StrList = v_new();
+        let vr: i64 = list_dir(&pdir, &mut vers);
+        let vs: i64 = v_sort_ver(&mut vers);
+        let mut vi: i64 = 0;
+        while vi < v_len(&vers) {
+          let ver: String = v_get(&mut vers, vi);
+          let vdir: String = s_join3(&pdir, "/", &ver);
+          let stamp: String = s_cat(&vdir, "/.pirbaba-checksum");
+          if is_dir(&vdir) {
+            if exists(&stamp) {
+              let sum: String = read_trim_new(&stamp);
+              let yp: String = s_cat(&vdir, "/.pirbaba-yanked");
+              let mut yank: String = read_trim_new(&yp);
+              if string_len(&yank) == 0 { yank = s_new("0"); }
+              let dp: String = s_cat(&vdir, "/.pirbaba-description");
+              let desc: String = read_trim_new(&dp);
+              let lp: String = s_cat(&vdir, "/.pirbaba-license");
+              let lic: String = read_trim_new(&lp);
+              let sp2: String = s_cat(&vdir, "/.pirbaba-signature");
+              let sig: String = read_trim_new(&sp2);
+              let mut files: StrList = v_new();
+              let empty: String = s_new("");
+              let wk: i64 = walk_files(&vdir, &empty, &mut files);
+              let fs2: i64 = v_sort(&mut files);
+              let mut joined: String = string_new();
+              let ji: i64 = string_init(&mut joined);
+              let mut fi: i64 = 0;
+              while fi < v_len(&files) {
+                let rel: String = v_get(&mut files, fi);
+                if want_file(&rel) == false {
+                  eprint("error: file rejected by client allowlist: ");
+                  let ep: i64 = print_string(&rel);
+                  eprintln("");
+                  return 1;
+                }
+                if fi > 0 { let pp: bool = string_push_str(&mut joined, "\n"); }
+                let pa: bool = string_append_range(&mut joined, &rel, 0, string_len(&rel));
+                fi = fi + 1;
+              }
+              let p1: i64 = v_push(&mut e_name, &name);
+              let p2: i64 = v_push(&mut e_ver, &ver);
+              let p3: i64 = v_push(&mut e_sum, &sum);
+              let p4: i64 = v_push(&mut e_yank, &yank);
+              let p5: i64 = v_push(&mut e_desc, &desc);
+              let p6: i64 = v_push(&mut e_lic, &lic);
+              let p7: i64 = v_push(&mut e_sig, &sig);
+              let p8: i64 = v_push(&mut e_ownc, &ownc);
+              let p9: i64 = v_push(&mut e_ownl, &ownl);
+              let p10: i64 = v_push(&mut e_files, &joined);
+            }
+          }
+          vi = vi + 1;
+        }
+      }
+    }
+    ti = ti + 1;
+  }
+  if v_len(&e_name) == 0 {
+    eprintln("error: no packages found");
+    return 1;
+  }
+  // Clear generated dirs.
+  let gens: StrList = v_new();
+  let mut gens2: StrList = gens;
+  let g1: i64 = v_push_str(&mut gens2, "index");
+  let g2: i64 = v_push_str(&mut gens2, "packages");
+  let g3: i64 = v_push_str(&mut gens2, "owners");
+  let g4: i64 = v_push_str(&mut gens2, "search");
+  let mut gi: i64 = 0;
+  while gi < v_len(&gens2) {
+    let g: String = v_get(&mut gens2, gi);
+    let gp: String = s_join3(&root, "/", &g);
+    let rm: i64 = remove_tree(&gp);
+    let mk: i64 = mkdir_p(&gp);
+    gi = gi + 1;
+  }
+  // Package names in order of first appearance (sorted top).
+  let mut names: StrList = v_new();
+  let mut ni: i64 = 0;
+  while ni < v_len(&e_name) {
+    let nm: String = v_get(&mut e_name, ni);
+    if v_contains(&mut names, &nm) == false {
+      let p: i64 = v_push(&mut names, &nm);
+    }
+    ni = ni + 1;
+  }
+  // index/<name>, owners/<name>, packages/<name>/<ver>/...
+  let mut pi: i64 = 0;
+  while pi < v_len(&names) {
+    let name: String = v_get(&mut names, pi);
+    let mut index_body: String = string_new();
+    let ib: i64 = string_init(&mut index_body);
+    let mut ownl: String = s_new("");
+    let mut ei: i64 = 0;
+    while ei < v_len(&e_name) {
+      let en: String = v_get(&mut e_name, ei);
+      if s_cmp(&en, &name) == 0 {
+        let ver: String = v_get(&mut e_ver, ei);
+        let yank: String = v_get(&mut e_yank, ei);
+        let sum: String = v_get(&mut e_sum, ei);
+        let sig: String = v_get(&mut e_sig, ei);
+        let desc: String = v_get(&mut e_desc, ei);
+        ownl = v_get(&mut e_ownl, ei);
+        let mut sig2: String = s_clone(&sig);
+        if string_len(&sig2) == 0 { sig2 = s_new("-"); }
+        let mut line: String = s_clone(&ver);
+        let ap1: i64 = s_append(&mut line, " ");
+        let ap19: i64 = s_append2(&mut line, &yank);
+        let ap2: i64 = s_append(&mut line, " ");
+        let ap20: i64 = s_append2(&mut line, &sum);
+        let ap3: i64 = s_append(&mut line, " ");
+        let ap21: i64 = s_append2(&mut line, &sig2);
+        if string_len(&desc) > 0 {
+          let ap4: i64 = s_append(&mut line, " ");
+          let ap22: i64 = s_append2(&mut line, &desc);
+        }
+        let pa: bool = string_append_range(&mut index_body, &line, 0, string_len(&line));
+        let pn: bool = string_push_str(&mut index_body, "\n");
+        // meta
+        let base0: String = s_path3(&root, "packages", &name);
+        let base: String = s_join3(&base0, "/", &ver);
+        let mut meta: String = s_new("checksum=");
+        let ap23: i64 = s_append2(&mut meta, &sum);
+        let ap5: i64 = s_append(&mut meta, "\nsignature=");
+        let ap24: i64 = s_append2(&mut meta, &sig2);
+        let ap6: i64 = s_append(&mut meta, "\nyanked=");
+        let ap25: i64 = s_append2(&mut meta, &yank);
+        let ap7: i64 = s_append(&mut meta, "\nowners=");
+        let ownc: String = v_get(&mut e_ownc, ei);
+        if string_len(&ownc) > 0 { let ap26: i64 = s_append2(&mut meta, &ownc); } else { let ap8: i64 = s_append(&mut meta, "-"); }
+        if string_len(&desc) > 0 {
+          let ap9: i64 = s_append(&mut meta, "\ndescription=");
+          let ap27: i64 = s_append2(&mut meta, &desc);
+        }
+        let lic: String = v_get(&mut e_lic, ei);
+        if string_len(&lic) > 0 {
+          let ap10: i64 = s_append(&mut meta, "\nlicense=");
+          let ap28: i64 = s_append2(&mut meta, &lic);
+        }
+        let ap11: i64 = s_append(&mut meta, "\n");
+        let meta_p: String = s_cat(&base, "/meta");
+        let w1: i64 = write_str(&meta_p, &meta);
+        // files.html + bytes
+        let joined: String = v_get(&mut e_files, ei);
+        let mut fbody: String = s_clone(&joined);
+        if string_len(&fbody) > 0 { let ap12: i64 = s_append(&mut fbody, "\n"); }
+        let fh_p: String = s_cat(&base, "/files.html");
+        let w2: i64 = write_str(&fh_p, &fbody);
+        // copy each file (split joined on \n)
+        let vdir0: String = s_join3(&root, "/", &name);
+        let vdir: String = s_join3(&vdir0, "/", &ver);
+        let mut start: i64 = 0;
+        let mut fi2: i64 = 0;
+        let mut count: i64 = 0;
+        while fi2 <= string_len(&joined) {
+          let mut b: i64 = 10;
+          if fi2 < string_len(&joined) { b = string_byte_at(&joined, fi2); }
+          if b == 10 {
+            if fi2 > start {
+              let mut rel: String = string_new();
+              let ri: i64 = string_init(&mut rel);
+              let ap: bool = string_append_range(&mut rel, &joined, start, fi2 - start);
+              let src: String = s_join3(&vdir, "/", &rel);
+              let dst0: String = s_cat(&base, "/files");
+              let dst: String = s_join3(&dst0, "/", &rel);
+              let cp: i64 = copy_file(&src, &dst);
+              count = count + 1;
+            }
+            start = fi2 + 1;
+          }
+          fi2 = fi2 + 1;
+        }
+        print_string(&name);
+        print(" ");
+        print_string(&ver);
+        print(" yanked=");
+        print_string(&yank);
+        print(" ");
+        print_string(&sum);
+        print(" files=");
+        println_i64(count);
+      }
+      ei = ei + 1;
+    }
+    let ip: String = s_path3(&root, "index", &name);
+    let w3: i64 = write_str(&ip, &index_body);
+    let op: String = s_path3(&root, "owners", &name);
+    if string_len(&ownl) > 0 {
+      let ob: String = s_cat(&ownl, "\n");
+      let w4: i64 = write_str(&op, &ob);
+    } else {
+      let empty2: String = s_new("");
+      let w5: i64 = write_str(&op, &empty2);
+    }
+    pi = pi + 1;
+  }
+  // search/<token> from latest non-yanked (else latest) per package.
+  let mut tokens: StrList = v_new();
+  let mut l_name: StrList = v_new();
+  let mut l_ver: StrList = v_new();
+  let mut l_yank: StrList = v_new();
+  let mut l_desc: StrList = v_new();
+  let mut qi: i64 = 0;
+  while qi < v_len(&names) {
+    let name: String = v_get(&mut names, qi);
+    let mut pick: i64 = 0 - 1;
+    let mut ei2: i64 = 0;
+    while ei2 < v_len(&e_name) {
+      let en: String = v_get(&mut e_name, ei2);
+      if s_cmp(&en, &name) == 0 {
+        if pick < 0 { pick = ei2; }
+        let yk: String = v_get(&mut e_yank, ei2);
+        if s_eq(&yk, "1") == false { pick = ei2; }
+        if s_eq(&yk, "1") {
+          // only replace if current pick is yanked and this is later
+          let py: String = v_get(&mut e_yank, pick);
+          if s_eq(&py, "1") { pick = ei2; }
+        }
+      }
+      ei2 = ei2 + 1;
+    }
+    let pv: String = v_get(&mut e_ver, pick);
+    let py2: String = v_get(&mut e_yank, pick);
+    let pd: String = v_get(&mut e_desc, pick);
+    let a1: i64 = v_push(&mut l_name, &name);
+    let a2: i64 = v_push(&mut l_ver, &pv);
+    let a3: i64 = v_push(&mut l_yank, &py2);
+    let a4: i64 = v_push(&mut l_desc, &pd);
+    let low_name: String = s_lower(&name);
+    if v_contains(&mut tokens, &low_name) == false {
+      let p: i64 = v_push(&mut tokens, &low_name);
+    }
+    let t1: i64 = add_tokens(&name, &mut tokens);
+    let t2: i64 = add_tokens(&pd, &mut tokens);
+    qi = qi + 1;
+  }
+  let tst: i64 = v_sort(&mut tokens);
+  let mut tki: i64 = 0;
+  while tki < v_len(&tokens) {
+    let tok: String = v_get(&mut tokens, tki);
+    let mut body: String = string_new();
+    let bi: i64 = string_init(&mut body);
+    let mut li: i64 = 0;
+    while li < v_len(&l_name) {
+      let nm0: String = v_get(&mut l_name, li);
+      let nm: String = s_lower(&nm0);
+      let ds0: String = v_get(&mut l_desc, li);
+      let ds: String = s_lower(&ds0);
+      let hit: bool = s_contains(&nm, &tok);
+      let hit2: bool = s_contains(&ds, &tok);
+      if hit { } else { if hit2 == false { li = li + 1; } }
+      if hit {
+        let mut line: String = v_get(&mut l_name, li);
+        let ap13: i64 = s_append(&mut line, " ");
+        let lv: String = v_get(&mut l_ver, li);
+        let ap29: i64 = s_append2(&mut line, &lv);
+        let ap14: i64 = s_append(&mut line, " ");
+        let ly: String = v_get(&mut l_yank, li);
+        let ap30: i64 = s_append2(&mut line, &ly);
+        let d0: String = v_get(&mut l_desc, li);
+        if string_len(&d0) > 0 {
+          let ap15: i64 = s_append(&mut line, " ");
+          let ap31: i64 = s_append2(&mut line, &d0);
+        }
+        let pa: bool = string_append_range(&mut body, &line, 0, string_len(&line));
+        let pn: bool = string_push_str(&mut body, "\n");
+        li = li + 1;
+      } else {
+        if hit2 {
+          let mut line2: String = v_get(&mut l_name, li);
+          let ap16: i64 = s_append(&mut line2, " ");
+          let lv2: String = v_get(&mut l_ver, li);
+          let ap32: i64 = s_append2(&mut line2, &lv2);
+          let ap17: i64 = s_append(&mut line2, " ");
+          let ly2: String = v_get(&mut l_yank, li);
+          let ap33: i64 = s_append2(&mut line2, &ly2);
+          let d1: String = v_get(&mut l_desc, li);
+          if string_len(&d1) > 0 {
+            let ap18: i64 = s_append(&mut line2, " ");
+            let ap34: i64 = s_append2(&mut line2, &d1);
+          }
+          let pa2: bool = string_append_range(&mut body, &line2, 0, string_len(&line2));
+          let pn2: bool = string_push_str(&mut body, "\n");
+          li = li + 1;
+        }
+      }
+    }
+    if string_len(&body) > 0 {
+      let sp: String = s_path3(&root, "search", &tok);
+      let w: i64 = write_str(&sp, &body);
+    }
+    tki = tki + 1;
+  }
+  print("search tokens: ");
+  println_i64(v_len(&tokens));
+  return 0;
+}
