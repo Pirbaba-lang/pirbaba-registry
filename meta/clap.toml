@@ -1,0 +1,5 @@
+keywords = ["cli", "args", "parser", "command-line", "help"]
+categories = ["cli"]
+repository = "https://github.com/Pirbaba-lang/pirbaba-clap"
+homepage = "https://pirbaba-lang.github.io/pirbaba-registry/p/clap.html"
+documentation = "https://github.com/Pirbaba-lang/pirbaba-clap#readme"

@@ -1,0 +1,5 @@
+keywords = ["gui", "window", "windows", "win32", "desktop"]
+categories = ["gui", "platform"]
+repository = "https://github.com/Pirbaba-lang/pirbaba-gui"
+homepage = "https://pirbaba-lang.github.io/pirbaba-registry/p/gui_win32.html"
+documentation = "https://github.com/Pirbaba-lang/pirbaba-gui#readme"

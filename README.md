@@ -12,11 +12,17 @@ CSS v4 utility classes via the vendored browser build
 Node/Python build step and no CDN; styling needs JS, content
 stays readable without it): bit-grid identity,
 dark/light theme, package cards with signed/unsigned badges,
-copyable install commands, client-side search with count and
+copyable install commands, browse with keyword chips,
+signed-only toggle and sort, client-side search with count and
 empty state (English/Bangla/Banglish — try `janala` or
 `জানালা`, press `/` to focus), per-package pages at
-`p/<name>.html` with version table, checksums, signatures,
-owners/license metadata and README excerpt, plus branded
+`p/<name>.html` in crates.io anatomy: full rendered README
+viewer (Pirbaba markdown renderer, TOC anchors, code copy,
+raw link), Versions and Dependencies tabs (reverse
+dependencies computed across the registry), metadata sidebar
+(keywords, categories, repository/homepage/documentation
+links, owners, license, checksums, signatures) — inline SVG
+icons only, no emoji — plus branded
 `404.html`, `favicon.svg`, `sitemap.xml` and `robots.txt`.
 
 ## Consume
@@ -42,7 +48,7 @@ local-directory registry too).
 
 | package | latest | licence | description |
 |---|---|---|---|
-| `clap` | 0.6.0 (signed) | MIT | clap 4 CLI argument parser clone in Pirbaba; trilingual API |
+| `clap` | 0.7.0 (signed) | MIT | clap 4 CLI argument parser clone in Pirbaba; trilingual API |
 | `gui` | 0.14.3 | MIT | Pirbaba GUI library: native X11/Wayland window, renderer, widgets, Bangla shaping; trilingual API |
 | `gui_win32` | 0.14.3 | MIT | Pirbaba GUI Windows (Win32) window backend, subset target |
 | `gui_cocoa` | 0.14.3 | MIT | Pirbaba GUI macOS (Cocoa) window backend, subset target |
@@ -92,6 +98,12 @@ read-only registry. Layout:
   `search janala`, `search win32`, `search wayland`, ...).
 - `index.html`, `p/<name>.html` — generated web UI
   (presentation only; protocol paths above are unchanged).
+- `meta/<name>.toml` — registry-side metadata enrichment
+  (keywords/categories/links) until package manifests carry
+  those fields; manifest fields are the fallback.
+- `docs/ROADMAP.md` — crates.io gap analysis: what static
+  hosting does now vs what needs a server later (download
+  counts, accounts, publish API — absent, never faked).
 
 ## Publish (maintainers)
 

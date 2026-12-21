@@ -520,6 +520,7 @@ fn is_skip_dir(name: &String) -> bool {
   if s_eq(name, "p") { return true; }
   if s_eq(name, "docs") { return true; }
   if s_eq(name, "keys") { return true; }
+  if s_eq(name, "meta") { return true; }
   if s_starts(name, ".") { return true; }
   return false;
 }
@@ -982,6 +983,706 @@ fn append_trunc(dst: &mut String, src: &String, cap: i64) -> i64 {
   }
   return string_len(dst);
 }
+// ---- Depth19: crates.io-depth (README viewer, metadata,
+// SVG icons only, browse facets). No emoji anywhere in the
+// generated site; every glyph is an inline SVG icon below.
+fn icon(name: &str) -> String {
+  let nm2: String = s_new(name);
+  let mut p: String = s_new("");
+  if s_eq(&nm2, "shield") { p = s_new("<path d=\"M12 3l7 2.6V11c0 4.6-3 7.7-7 9.5C8 18.7 5 15.6 5 11V5.6z\"/><path d=\"m9 11.5 2 2 4-4.5\"/>"); }
+  if s_eq(&nm2, "alert") { p = s_new("<path d=\"M12 4 2.8 20h18.4z\"/><path d=\"M12 10v4\"/><path d=\"M12 17.2h.01\"/>"); }
+  if s_eq(&nm2, "ban") { p = s_new("<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m6 6 12 12\"/>"); }
+  if s_eq(&nm2, "copy") { p = s_new("<rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1\"/>"); }
+  if s_eq(&nm2, "moon") { p = s_new("<path d=\"M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z\"/>"); }
+  if s_eq(&nm2, "search") { p = s_new("<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.8-3.8\"/>"); }
+  if s_eq(&nm2, "x") { p = s_new("<path d=\"M5 5l14 14M19 5L5 19\"/>"); }
+  if s_eq(&nm2, "tag") { p = s_new("<path d=\"M3 3h8l10 10-8 8L3 11z\"/><path d=\"M7.5 7.5h.01\"/>"); }
+  if s_eq(&nm2, "scale") { p = s_new("<path d=\"M12 3v18M5 21h14M12 6l-5 0m5 0 5 0\"/><path d=\"M7 6l-2.5 6a3.5 3.5 0 0 0 5 0zM17 6l-2.5 6a3.5 3.5 0 0 0 5 0z\"/>"); }
+  if s_eq(&nm2, "user") { p = s_new("<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5\"/>"); }
+  if s_eq(&nm2, "external") { p = s_new("<path d=\"M14 4h6v6\"/><path d=\"M20 4 11 13\"/><path d=\"M19 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h6\"/>"); }
+  if s_eq(&nm2, "book") { p = s_new("<path d=\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z\"/><path d=\"M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5\"/>"); }
+  if s_eq(&nm2, "box") { p = s_new("<path d=\"M12 2.7 21 7v10l-9 4.3L3 17V7z\"/><path d=\"M3 7l9 4.3L21 7M12 11.3V21\"/>"); }
+  if s_eq(&nm2, "layers") { p = s_new("<path d=\"m12 3 9 5-9 5-9-5z\"/><path d=\"m3 13 9 5 9-5\"/>"); }
+  if s_eq(&nm2, "arrow") { p = s_new("<path d=\"M4 12h15M13 6l6 6-6 6\"/>"); }
+  if s_eq(&nm2, "code") { p = s_new("<path d=\"m8 7-5 5 5 5M16 7l5 5-5 5\"/>"); }
+  if s_eq(&nm2, "home") { p = s_new("<path d=\"m3 11 9-8 9 8\"/><path d=\"M5 9.5V21h14V9.5\"/>"); }
+  if s_eq(&nm2, "clock") { p = s_new("<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>"); }
+  if s_eq(&nm2, "check") { p = s_new("<path d=\"m4.5 12.5 5 5L19.5 7\"/>"); }
+  if s_eq(&nm2, "link") { p = s_new("<path d=\"M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7\"/><path d=\"M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7\"/>"); }
+  let mut s: String = s_new("<svg class=\"inline-block h-4 w-4 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">");
+  let a1: i64 = s_append2(&mut s, &p);
+  let a2: i64 = s_append(&mut s, "</svg>");
+  return s;
+}
+fn sub_str(a: &String, start: i64, len: i64) -> String {
+  let mut s: String = string_new();
+  let si: i64 = string_init(&mut s);
+  let mut n: i64 = len;
+  if start + n > string_len(a) { n = string_len(a) - start; }
+  if n > 0 {
+    let ap: bool = string_append_range(&mut s, a, start, n);
+  }
+  return s;
+}
+fn split_lines(src: &String, out: &mut StrList) -> i64 {
+  let mut start: i64 = 0;
+  let mut i: i64 = 0;
+  while i <= string_len(src) {
+    let mut b: i64 = 10;
+    if i < string_len(src) { b = string_byte_at(src, i); }
+    if b == 10 {
+      let mut line: String = sub_str(src, start, i - start);
+      if string_len(&line) > 0 {
+        if string_byte_at(&line, string_len(&line) - 1) == 13 {
+          line = sub_str(&line, 0, string_len(&line) - 1);
+        }
+      }
+      let p: i64 = v_push(out, &line);
+      start = i + 1;
+    }
+    i = i + 1;
+  }
+  return v_len(out);
+}
+fn split_csv(src: &String, out: &mut StrList) -> i64 {
+  let mut start: i64 = 0;
+  let mut i: i64 = 0;
+  while i <= string_len(src) {
+    let mut b: i64 = 44;
+    if i < string_len(src) { b = string_byte_at(src, i); }
+    if b == 44 {
+      let part: String = sub_str(src, start, i - start);
+      let t: String = s_trim(&part);
+      if string_len(&t) > 0 {
+        if v_contains(out, &t) == false {
+          let p: i64 = v_push(out, &t);
+        }
+      }
+      start = i + 1;
+    }
+    i = i + 1;
+  }
+  return v_len(out);
+}
+// TOML-ish field: key = "value" | key = ["a", "b"] -> a, b
+fn manifest_field(text: &String, key: &str) -> String {
+  let mut lines: StrList = v_new();
+  let n: i64 = split_lines(text, &mut lines);
+  let mut i: i64 = 0;
+  while i < v_len(&lines) {
+    let raw: String = v_get(&mut lines, i);
+    let line: String = s_trim(&raw);
+    if s_starts(&line, key) {
+      let rest: String = sub_str(&line, key.len(), string_len(&line) - key.len());
+      let rest_t: String = s_trim(&rest);
+      if s_starts(&rest_t, "=") {
+        let mut val: String = sub_str(&rest_t, 1, string_len(&rest_t) - 1);
+        val = s_trim(&val);
+        // strip comment outside quotes (simple: # after closing quote)
+        let mut out: String = string_new();
+        let oi: i64 = string_init(&mut out);
+        let mut j: i64 = 0;
+        while j < string_len(&val) {
+          let b: i64 = string_byte_at(&val, j);
+          if b != 34 {
+            if b != 91 {
+              if b != 93 {
+                let p: bool = string_push_byte(&mut out, b);
+              }
+            }
+          }
+          j = j + 1;
+        }
+        let t2: String = s_trim(&out);
+        return t2;
+      }
+    }
+    i = i + 1;
+  }
+  return s_new("");
+}
+fn manifest_deps(text: &String) -> String {
+  let mut lines: StrList = v_new();
+  let n: i64 = split_lines(text, &mut lines);
+  let mut in_deps: i64 = 0;
+  let mut out: StrList = v_new();
+  let mut i: i64 = 0;
+  while i < v_len(&lines) {
+    let raw: String = v_get(&mut lines, i);
+    let line: String = s_trim(&raw);
+    if s_starts(&line, "[") {
+      if s_eq(&line, "[dependencies]") { in_deps = 1; } else { in_deps = 0; }
+    }
+    if in_deps == 1 {
+      if s_starts(&line, "[") == false {
+        if string_len(&line) > 0 {
+          if s_starts(&line, "#") == false {
+            // key before = or whitespace; value may carry version
+            let mut klen: i64 = 0;
+            let mut go: i64 = 1;
+            while go == 1 {
+              if klen >= string_len(&line) { go = 0; }
+              if go == 1 {
+                let b: i64 = string_byte_at(&line, klen);
+                if b == 32 { go = 0; }
+                if b == 61 { go = 0; }
+                if b == 9 { go = 0; }
+                if go == 1 { klen = klen + 1; }
+              }
+            }
+            if klen > 0 {
+              let dep: String = sub_str(&line, 0, klen);
+              if v_contains(&mut out, &dep) == false {
+                let p: i64 = v_push(&mut out, &dep);
+              }
+            }
+          }
+        }
+      }
+    }
+    i = i + 1;
+  }
+  // inline dependencies = ["a", "b"] form
+  let inline: String = manifest_field(text, "dependencies");
+  if string_len(&inline) > 0 {
+    let mut parts: StrList = v_new();
+    let m: i64 = split_csv(&inline, &mut parts);
+    let mut j: i64 = 0;
+    while j < v_len(&parts) {
+      let d: String = v_get(&mut parts, j);
+      if v_contains(&mut out, &d) == false {
+        let p: i64 = v_push(&mut out, &d);
+      }
+      j = j + 1;
+    }
+  }
+  let mut joined: String = string_new();
+  let ji: i64 = string_init(&mut joined);
+  let mut k: i64 = 0;
+  while k < v_len(&out) {
+    if k > 0 { let p: bool = string_push_str(&mut joined, ","); }
+    let d2: String = v_get(&mut out, k);
+    let pa: bool = string_append_range(&mut joined, &d2, 0, string_len(&d2));
+    k = k + 1;
+  }
+  return joined;
+}
+fn slugify(text: &String) -> String {
+  let low: String = s_lower(text);
+  let mut out: String = string_new();
+  let oi: i64 = string_init(&mut out);
+  let mut last_dash: i64 = 1;
+  let mut i: i64 = 0;
+  while i < string_len(&low) {
+    let b: i64 = string_byte_at(&low, i);
+    if b == 226 {
+      if i + 2 < string_len(&low) {
+        if string_byte_at(&low, i + 1) == 128 {
+          i = i + 2;
+        }
+      }
+    }
+    let b2: i64 = string_byte_at(&low, i);
+    let mut ok: i64 = 0;
+    if b2 >= 97 { if b2 <= 122 { ok = 1; } }
+    if b2 >= 48 { if b2 <= 57 { ok = 1; } }
+    if b2 >= 128 { ok = 1; }
+    if ok == 1 {
+      let p: bool = string_push_byte(&mut out, b2);
+      last_dash = 0;
+    }
+    if ok == 0 {
+      if last_dash == 0 {
+        let p: bool = string_push_byte(&mut out, 45);
+        last_dash = 1;
+      }
+    }
+    i = i + 1;
+  }
+  if string_len(&out) > 0 {
+    if string_byte_at(&out, string_len(&out) - 1) == 45 {
+      out = sub_str(&out, 0, string_len(&out) - 1);
+    }
+  }
+  if string_len(&out) == 0 { return s_new("section"); }
+  return out;
+}
+fn find_byte_from(src: &String, from: i64, byte: i64) -> i64 {
+  let mut i: i64 = from;
+  while i < string_len(src) {
+    if string_byte_at(src, i) == byte { return i; }
+    i = i + 1;
+  }
+  return 0 - 1;
+}
+fn find_sub_from(src: &String, from: i64, needle: &str) -> i64 {
+  let mut n: String = s_new(needle);
+  let ln: i64 = string_len(&n);
+  let mut i: i64 = from;
+  while i + ln <= string_len(src) {
+    let part: String = sub_str(src, i, ln);
+    if s_cmp(&part, &n) == 0 { return i; }
+    i = i + 1;
+  }
+  return 0 - 1;
+}
+fn url_safe(url: &String) -> bool {
+  let low: String = s_lower(url);
+  if s_starts(&low, "javascript:") { return false; }
+  if s_starts(&low, "data:") { return false; }
+  if s_starts(&low, "vbscript:") { return false; }
+  if s_starts(&low, "file:") { return false; }
+  return true;
+}
+fn rewrite_url(url: &String, pkg: &String, ver: &String) -> String {
+  if s_starts(url, "http://") { return s_clone(url); }
+  if s_starts(url, "https://") { return s_clone(url); }
+  if s_starts(url, "mailto:") { return s_clone(url); }
+  if s_starts(url, "#") { return s_clone(url); }
+  if s_starts(url, "/") { return s_clone(url); }
+  let mut rel: String = s_clone(url);
+  if s_starts(&rel, "./") { rel = sub_str(&rel, 2, string_len(&rel) - 2); }
+  let mut out: String = s_new("../packages/");
+  let a1: i64 = s_append2(&mut out, pkg);
+  let a2: i64 = s_append(&mut out, "/");
+  let a3: i64 = s_append2(&mut out, ver);
+  let a4: i64 = s_append(&mut out, "/files/");
+  let a5: i64 = s_append2(&mut out, &rel);
+  return out;
+}
+fn md_inline(dst: &mut String, src: &String, pkg: &String, ver: &String) -> i64 {
+  let mut i: i64 = 0;
+  let n: i64 = string_len(src);
+  while i < n {
+    let b: i64 = string_byte_at(src, i);
+    let mut handled: i64 = 0;
+    // image ![alt](src)
+    if b == 33 {
+      if i + 1 < n {
+        if string_byte_at(src, i + 1) == 91 {
+          let close: i64 = find_sub_from(src, i + 2, "](");
+          if close > 0 {
+            let end: i64 = find_byte_from(src, close + 2, 41);
+            if end > close {
+              let alt: String = sub_str(src, i + 2, close - i - 2);
+              let url0: String = sub_str(src, close + 2, end - close - 2);
+              let url: String = s_trim(&url0);
+              if url_safe(&url) {
+                let rw: String = rewrite_url(&url, pkg, ver);
+                let a1: i64 = s_append(dst, "<img class=\"my-3 max-w-full rounded-lg\" loading=\"lazy\" alt=\"");
+                let a2: i64 = html_escape(dst, &alt);
+                let a3: i64 = s_append(dst, "\" src=\"");
+                let a4: i64 = html_escape(dst, &rw);
+                let a5: i64 = s_append(dst, "\">");
+              }
+              i = end + 1;
+              handled = 1;
+            }
+          }
+        }
+      }
+    }
+    // link [text](url)
+    if handled == 0 {
+      if b == 91 {
+        let close: i64 = find_sub_from(src, i + 1, "](");
+        if close > 0 {
+          let end: i64 = find_byte_from(src, close + 2, 41);
+          if end > close {
+            let text: String = sub_str(src, i + 1, close - i - 1);
+            let url0: String = sub_str(src, close + 2, end - close - 2);
+            let url: String = s_trim(&url0);
+            if url_safe(&url) {
+              let rw: String = rewrite_url(&url, pkg, ver);
+              let a1: i64 = s_append(dst, "<a href=\"");
+              let a2: i64 = html_escape(dst, &rw);
+              let a3: i64 = s_append(dst, "\">");
+              let a4: i64 = md_inline(dst, &text, pkg, ver);
+              let a5: i64 = s_append(dst, "</a>");
+            }
+            if url_safe(&url) == false {
+              let a4: i64 = md_inline(dst, &text, pkg, ver);
+            }
+            i = end + 1;
+            handled = 1;
+          }
+        }
+      }
+    }
+    // code span
+    if handled == 0 {
+      if b == 96 {
+        let end: i64 = find_byte_from(src, i + 1, 96);
+        if end > i {
+          let code: String = sub_str(src, i + 1, end - i - 1);
+          let a1: i64 = s_append(dst, "<code>");
+          let a2: i64 = html_escape(dst, &code);
+          let a3: i64 = s_append(dst, "</code>");
+          i = end + 1;
+          handled = 1;
+        }
+      }
+    }
+    // bold **text**
+    if handled == 0 {
+      if b == 42 {
+        if i + 1 < n {
+          if string_byte_at(src, i + 1) == 42 {
+            let end: i64 = find_sub_from(src, i + 2, "**");
+            if end > i + 2 {
+              let text: String = sub_str(src, i + 2, end - i - 2);
+              let a1: i64 = s_append(dst, "<strong>");
+              let a2: i64 = md_inline(dst, &text, pkg, ver);
+              let a3: i64 = s_append(dst, "</strong>");
+              i = end + 2;
+              handled = 1;
+            }
+          }
+        }
+      }
+    }
+    // italic *text* or _text_
+    if handled == 0 {
+      if b == 42 {
+        let end: i64 = find_byte_from(src, i + 1, 42);
+        if end > i + 1 {
+          let text: String = sub_str(src, i + 1, end - i - 1);
+          let a1: i64 = s_append(dst, "<em>");
+          let a2: i64 = md_inline(dst, &text, pkg, ver);
+          let a3: i64 = s_append(dst, "</em>");
+          i = end + 1;
+          handled = 1;
+        }
+      }
+    }
+    if handled == 0 {
+      let one: String = sub_str(src, i, 1);
+      let a1: i64 = html_escape(dst, &one);
+      i = i + 1;
+    }
+  }
+  return string_len(dst);
+}
+fn md_flush_para(out: &mut String, para: &mut String, pkg: &String, ver: &String) -> i64 {
+  if string_len(para) > 0 {
+    let a1: i64 = s_append(out, "<p>");
+    let a2: i64 = md_inline(out, para, pkg, ver);
+    let a3: i64 = s_append(out, "</p>\n");
+    let c: i64 = string_clear(para);
+  }
+  return 0;
+}
+fn is_table_sep(line: &String) -> bool {
+  if s_starts(line, "|") == false { return false; }
+  let sep: String = s_new("---");
+  if s_contains(line, &sep) == false { return false; }
+  return true;
+}
+fn md_table_row(out: &mut String, line: &String, pkg: &String, ver: &String, head: i64) -> i64 {
+  let mut cells: StrList = v_new();
+  let mut start: i64 = 0;
+  let mut i: i64 = 0;
+  while i <= string_len(line) {
+    let mut b: i64 = 124;
+    if i < string_len(line) { b = string_byte_at(line, i); }
+    if b == 124 {
+      if i > start {
+        let part: String = sub_str(line, start, i - start);
+        let t: String = s_trim(&part);
+        let p: i64 = v_push(&mut cells, &t);
+      }
+      start = i + 1;
+    }
+    i = i + 1;
+  }
+  let a0: i64 = s_append(out, "<tr>");
+  let mut j: i64 = 0;
+  while j < v_len(&cells) {
+    let cell: String = v_get(&mut cells, j);
+    if head == 1 {
+      let a1: i64 = s_append(out, "<th>");
+      let a2: i64 = md_inline(out, &cell, pkg, ver);
+      let a3: i64 = s_append(out, "</th>");
+    }
+    if head == 0 {
+      let a1: i64 = s_append(out, "<td>");
+      let a2: i64 = md_inline(out, &cell, pkg, ver);
+      let a3: i64 = s_append(out, "</td>");
+    }
+    j = j + 1;
+  }
+  let a9: i64 = s_append(out, "</tr>\n");
+  return 0;
+}
+// Full README renderer. toc entries: "level|slug|text".
+fn md_render(src: &String, pkg: &String, ver: &String, toc: &mut StrList) -> String {
+  let mut lines: StrList = v_new();
+  let n: i64 = split_lines(src, &mut lines);
+  let mut out: String = string_new();
+  let oi: i64 = string_init(&mut out);
+  let mut para: String = string_new();
+  let pi: i64 = string_init(&mut para);
+  let mut in_fence: i64 = 0;
+  let mut fence: String = string_new();
+  let fi: i64 = string_init(&mut fence);
+  let mut in_ul: i64 = 0;
+  let mut in_ol: i64 = 0;
+  let mut in_table: i64 = 0;
+  let mut in_quote: i64 = 0;
+  let mut i: i64 = 0;
+  while i < v_len(&lines) {
+    let raw: String = v_get(&mut lines, i);
+    let line: String = s_trim(&raw);
+    let mut handled: i64 = 0;
+    if in_fence == 1 {
+      if s_starts(&line, "```") {
+        let a1: i64 = s_append(&mut out, "<div class=\"relative my-4\"><button class=\"absolute top-2 right-2 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-mint/50 bg-term px-2.5 py-1 text-xs font-semibold text-mint hover:bg-mint/10 print:hidden\" type=\"button\" data-copy-pre=\"1\">");
+        let ic: String = icon("copy");
+        let a2: i64 = s_append2(&mut out, &ic);
+        let a3: i64 = s_append(&mut out, "Copy</button><pre class=\"overflow-auto rounded-xl bg-term p-4 pr-24 font-mono text-[13px] leading-[1.65] text-termtext\"><code>");
+        let a4: i64 = html_escape(&mut out, &fence);
+        let a5: i64 = s_append(&mut out, "</code></pre></div>\n");
+        let c: i64 = string_clear(&mut fence);
+        in_fence = 0;
+      }
+      if in_fence == 1 {
+        let pa: bool = string_append_range(&mut fence, &raw, 0, string_len(&raw));
+        let pn: bool = string_push_str(&mut fence, "\n");
+      }
+      handled = 1;
+    }
+    if handled == 0 {
+      if s_starts(&line, "```") {
+        let f: i64 = md_flush_para(&mut out, &mut para, pkg, ver);
+        in_fence = 1;
+        handled = 1;
+      }
+    }
+    if handled == 0 {
+      if string_len(&line) == 0 {
+        let f: i64 = md_flush_para(&mut out, &mut para, pkg, ver);
+        if in_ul == 1 { let a: i64 = s_append(&mut out, "</ul>\n"); in_ul = 0; }
+        if in_ol == 1 { let a: i64 = s_append(&mut out, "</ol>\n"); in_ol = 0; }
+        if in_table == 1 { let a: i64 = s_append(&mut out, "</tbody></table></div>\n"); in_table = 0; }
+        if in_quote == 1 { let a: i64 = s_append(&mut out, "</blockquote>\n"); in_quote = 0; }
+        handled = 1;
+      }
+    }
+    // heading
+    if handled == 0 {
+      if s_starts(&line, "#") {
+        let mut lvl: i64 = 0;
+        let mut go: i64 = 1;
+        while go == 1 {
+          if lvl >= string_len(&line) { go = 0; }
+          if go == 1 {
+            if string_byte_at(&line, lvl) == 35 { lvl = lvl + 1; } else { go = 0; }
+          }
+        }
+        if lvl >= 1 {
+          if lvl <= 6 {
+            if lvl < string_len(&line) {
+              if string_byte_at(&line, lvl) == 32 {
+                let f: i64 = md_flush_para(&mut out, &mut para, pkg, ver);
+                if in_ul == 1 { let a: i64 = s_append(&mut out, "</ul>\n"); in_ul = 0; }
+                if in_ol == 1 { let a: i64 = s_append(&mut out, "</ol>\n"); in_ol = 0; }
+                if in_table == 1 { let a: i64 = s_append(&mut out, "</tbody></table></div>\n"); in_table = 0; }
+                if in_quote == 1 { let a: i64 = s_append(&mut out, "</blockquote>\n"); in_quote = 0; }
+                let text0: String = sub_str(&line, lvl + 1, string_len(&line) - lvl - 1);
+                let text: String = s_trim(&text0);
+                let slug: String = slugify(&text);
+                if lvl == 2 {
+                  let mut e: String = s_new("2|");
+                  let e1: i64 = s_append2(&mut e, &slug);
+                  let e2: i64 = s_append(&mut e, "|");
+                  let e3: i64 = s_append2(&mut e, &text);
+                  let ep: i64 = v_push(toc, &e);
+                }
+                if lvl == 3 {
+                  let mut e: String = s_new("3|");
+                  let e1: i64 = s_append2(&mut e, &slug);
+                  let e2: i64 = s_append(&mut e, "|");
+                  let e3: i64 = s_append2(&mut e, &text);
+                  let ep: i64 = v_push(toc, &e);
+                }
+                let a1: i64 = s_append(&mut out, "<h");
+                let a2: i64 = append_num(&mut out, lvl);
+                let a3: i64 = s_append(&mut out, " id=\"");
+                let a4: i64 = html_escape(&mut out, &slug);
+                let a5: i64 = s_append(&mut out, "\"><a class=\"anchor\" href=\"#");
+                let a6: i64 = html_escape(&mut out, &slug);
+                let a7: i64 = s_append(&mut out, "\" aria-label=\"Link to section\">");
+                let ic: String = icon("link");
+                let a8: i64 = s_append2(&mut out, &ic);
+                let a9: i64 = s_append(&mut out, "</a>");
+                let a10: i64 = md_inline(&mut out, &text, pkg, ver);
+                let a11: i64 = s_append(&mut out, "</h");
+                let a12: i64 = append_num(&mut out, lvl);
+                let a13: i64 = s_append(&mut out, ">\n");
+                handled = 1;
+              }
+            }
+          }
+        }
+      }
+    }
+    // hr
+    if handled == 0 {
+      let mut is_hr: i64 = 0;
+      if s_eq(&line, "---") { is_hr = 1; }
+      if s_eq(&line, "***") { is_hr = 1; }
+      if s_eq(&line, "___") { is_hr = 1; }
+      if is_hr == 1 {
+        let f: i64 = md_flush_para(&mut out, &mut para, pkg, ver);
+        let a: i64 = s_append(&mut out, "<hr>\n");
+        handled = 1;
+      }
+    }
+    // table
+    if handled == 0 {
+      if s_starts(&line, "|") {
+        let f: i64 = md_flush_para(&mut out, &mut para, pkg, ver);
+        if is_table_sep(&line) {
+          handled = 1;
+        }
+        if handled == 0 {
+          let mut next_sep: i64 = 0;
+          if i + 1 < v_len(&lines) {
+            let nxt0: String = v_get(&mut lines, i + 1);
+            let nxt: String = s_trim(&nxt0);
+            if is_table_sep(&nxt) { next_sep = 1; }
+          }
+          if in_table == 0 {
+            let a: i64 = s_append(&mut out, "<div class=\"my-4 overflow-x-auto rounded-xl border border-pine-100 dark:border-pine-800\"><table><thead>\n");
+            let r: i64 = md_table_row(&mut out, &line, pkg, ver, 1);
+            let b: i64 = s_append(&mut out, "</thead><tbody>\n");
+            in_table = 1;
+            handled = 1;
+          }
+          if handled == 0 {
+            let r: i64 = md_table_row(&mut out, &line, pkg, ver, 0);
+            handled = 1;
+          }
+        }
+      }
+    }
+    if handled == 0 {
+      if in_table == 1 {
+        let a: i64 = s_append(&mut out, "</tbody></table></div>\n");
+        in_table = 0;
+      }
+    }
+    // blockquote
+    if handled == 0 {
+      if s_starts(&line, ">") {
+        let f: i64 = md_flush_para(&mut out, &mut para, pkg, ver);
+        if in_quote == 0 {
+          let a: i64 = s_append(&mut out, "<blockquote>\n");
+          in_quote = 1;
+        }
+        let mut text: String = sub_str(&line, 1, string_len(&line) - 1);
+        text = s_trim(&text);
+        let a1: i64 = s_append(&mut out, "<p>");
+        let a2: i64 = md_inline(&mut out, &text, pkg, ver);
+        let a3: i64 = s_append(&mut out, "</p>\n");
+        handled = 1;
+      }
+    }
+    if handled == 0 {
+      if in_quote == 1 {
+        let a: i64 = s_append(&mut out, "</blockquote>\n");
+        in_quote = 0;
+      }
+    }
+    // unordered list
+    if handled == 0 {
+      let mut is_ul: i64 = 0;
+      if s_starts(&line, "- ") { is_ul = 1; }
+      if s_starts(&line, "* ") { is_ul = 1; }
+      if s_starts(&line, "+ ") { is_ul = 1; }
+      if is_ul == 1 {
+        let f: i64 = md_flush_para(&mut out, &mut para, pkg, ver);
+        if in_ol == 1 { let a: i64 = s_append(&mut out, "</ol>\n"); in_ol = 0; }
+        if in_ul == 0 { let a: i64 = s_append(&mut out, "<ul>\n"); in_ul = 1; }
+        let text: String = sub_str(&line, 2, string_len(&line) - 2);
+        let a1: i64 = s_append(&mut out, "<li>");
+        let a2: i64 = md_inline(&mut out, &text, pkg, ver);
+        let a3: i64 = s_append(&mut out, "</li>\n");
+        handled = 1;
+      }
+    }
+    // ordered list "1. text"
+    if handled == 0 {
+      if string_len(&line) > 2 {
+        let b0: i64 = string_byte_at(&line, 0);
+        if b0 >= 48 {
+          if b0 <= 57 {
+            let dot: i64 = find_byte_from(&line, 0, 46);
+            if dot >= 1 {
+              if dot <= 3 {
+                if dot + 1 < string_len(&line) {
+                  if string_byte_at(&line, dot + 1) == 32 {
+                    let f: i64 = md_flush_para(&mut out, &mut para, pkg, ver);
+                    if in_ul == 1 { let a: i64 = s_append(&mut out, "</ul>\n"); in_ul = 0; }
+                    if in_ol == 0 { let a: i64 = s_append(&mut out, "<ol>\n"); in_ol = 1; }
+                    let text: String = sub_str(&line, dot + 2, string_len(&line) - dot - 2);
+                    let a1: i64 = s_append(&mut out, "<li>");
+                    let a2: i64 = md_inline(&mut out, &text, pkg, ver);
+                    let a3: i64 = s_append(&mut out, "</li>\n");
+                    handled = 1;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    if handled == 0 {
+      if in_ul == 1 { let a: i64 = s_append(&mut out, "</ul>\n"); in_ul = 0; }
+      if in_ol == 1 { let a: i64 = s_append(&mut out, "</ol>\n"); in_ol = 0; }
+      if string_len(&para) > 0 {
+        let p: bool = string_push_str(&mut para, " ");
+      }
+      let pa: bool = string_append_range(&mut para, &line, 0, string_len(&line));
+    }
+    i = i + 1;
+  }
+  if in_fence == 1 {
+    let a1: i64 = s_append(&mut out, "<pre class=\"overflow-auto rounded-xl bg-term p-4 font-mono text-[13px] leading-[1.65] text-termtext\"><code>");
+    let a4: i64 = html_escape(&mut out, &fence);
+    let a5: i64 = s_append(&mut out, "</code></pre>\n");
+  }
+  let f: i64 = md_flush_para(&mut out, &mut para, pkg, ver);
+  if in_ul == 1 { let a: i64 = s_append(&mut out, "</ul>\n"); }
+  if in_ol == 1 { let a: i64 = s_append(&mut out, "</ol>\n"); }
+  if in_table == 1 { let a: i64 = s_append(&mut out, "</tbody></table></div>\n"); }
+  if in_quote == 1 { let a: i64 = s_append(&mut out, "</blockquote>\n"); }
+  return out;
+}
+fn initials(name: &String) -> String {
+  let mut out: String = string_new();
+  let oi: i64 = string_init(&mut out);
+  let mut i: i64 = 0;
+  let mut take: i64 = 1;
+  while i < string_len(name) {
+    if string_len(&out) < 2 {
+      let b: i64 = string_byte_at(name, i);
+      if take == 1 {
+        let mut ub: i64 = b;
+        if ub >= 97 { if ub <= 122 { ub = ub - 32; } }
+        let p: bool = string_push_byte(&mut out, ub);
+        take = 0;
+      }
+      if b == 32 { take = 1; }
+      if b == 45 { take = 1; }
+      if b == 95 { take = 1; }
+    }
+    i = i + 1;
+  }
+  if string_len(&out) == 0 { return s_new("P"); }
+  return out;
+}
 fn main() -> i64 {
   let mut root: String = s_new(".");
   let mut check: i64 = 0;
@@ -1092,6 +1793,38 @@ fn main() -> i64 {
     return 1;
   }
   if check == 1 {
+    // README renderer XSS fixture: raw HTML escaped,
+    // javascript: links neutralized, markdown still renders.
+    let fixture: String = s_new("# Title\n\n<script>alert(1)</script> and [click](javascript:alert(2)) and **bold** `code`\n\n| A | B |\n|---|---|\n| 1 | 2 |\n");
+    let mut fx_toc: StrList = v_new();
+    let fx_pkg: String = s_new("gui");
+    let fx_ver: String = s_new("0.14.3");
+    let fx_html: String = md_render(&fixture, &fx_pkg, &fx_ver, &mut fx_toc);
+    let bad1: String = s_new("<script>alert");
+    if s_contains(&fx_html, &bad1) {
+      eprintln("check FAIL readme xss: raw script tag rendered");
+      fails = fails + 1;
+    }
+    let bad2: String = s_new("javascript:");
+    if s_contains(&fx_html, &bad2) {
+      eprintln("check FAIL readme xss: javascript url rendered");
+      fails = fails + 1;
+    }
+    let good1: String = s_new("&lt;script&gt;");
+    if s_contains(&fx_html, &good1) == false {
+      eprintln("check FAIL readme xss: escaped script missing");
+      fails = fails + 1;
+    }
+    let good2: String = s_new("<strong>bold</strong>");
+    if s_contains(&fx_html, &good2) == false {
+      eprintln("check FAIL readme render: bold missing");
+      fails = fails + 1;
+    }
+    let good3: String = s_new("<td>1</td>");
+    if s_contains(&fx_html, &good3) == false {
+      eprintln("check FAIL readme render: table missing");
+      fails = fails + 1;
+    }
     // No Python anywhere (user law).
     let mut all: StrList = v_new();
     let empty0: String = s_new("");
@@ -1353,6 +2086,13 @@ fn main() -> i64 {
   let mut l_lic: StrList = v_new();
   let mut l_sig: StrList = v_new();
   let mut l_ownc: StrList = v_new();
+  let mut l_kw: StrList = v_new();
+  let mut l_cat: StrList = v_new();
+  let mut l_repo: StrList = v_new();
+  let mut l_home: StrList = v_new();
+  let mut l_docs: StrList = v_new();
+  let mut l_deps: StrList = v_new();
+  let mut l_rdeps: StrList = v_new();
   let mut qi: i64 = 0;
   while qi < v_len(&names) {
     let name: String = v_get(&mut names, qi);
@@ -1385,6 +2125,34 @@ fn main() -> i64 {
     let a5: i64 = v_push(&mut l_lic, &plc);
     let a6: i64 = v_push(&mut l_sig, &psg);
     let a7: i64 = v_push(&mut l_ownc, &poc);
+    // Depth19 metadata: manifest fields, overridden by
+    // registry-side meta/<name>.toml enrichment (no version
+    // churn in source repos to add keywords/links).
+    let mp0: String = s_join3(&root, "/", &name);
+    let mp1: String = s_join3(&mp0, "/", &pv);
+    let mp2: String = s_cat(&mp1, "/pirbaba.toml");
+    let manifest: String = read_file_new(&mp2);
+    let meta_p0: String = s_cat(&root, "/meta");
+    let meta_fn: String = s_cat(&name, ".toml");
+    let meta_p: String = s_join3(&meta_p0, "/", &meta_fn);
+    let meta_text: String = read_file_new(&meta_p);
+    let mut kw: String = manifest_field(&meta_text, "keywords");
+    if string_len(&kw) == 0 { kw = manifest_field(&manifest, "keywords"); }
+    let mut cat: String = manifest_field(&meta_text, "categories");
+    if string_len(&cat) == 0 { cat = manifest_field(&manifest, "categories"); }
+    let mut repo: String = manifest_field(&meta_text, "repository");
+    if string_len(&repo) == 0 { repo = manifest_field(&manifest, "repository"); }
+    let mut home_u: String = manifest_field(&meta_text, "homepage");
+    if string_len(&home_u) == 0 { home_u = manifest_field(&manifest, "homepage"); }
+    let mut docs_u: String = manifest_field(&meta_text, "documentation");
+    if string_len(&docs_u) == 0 { docs_u = manifest_field(&manifest, "documentation"); }
+    let deps: String = manifest_deps(&manifest);
+    let a8: i64 = v_push(&mut l_kw, &kw);
+    let a9: i64 = v_push(&mut l_cat, &cat);
+    let a10: i64 = v_push(&mut l_repo, &repo);
+    let a11: i64 = v_push(&mut l_home, &home_u);
+    let a12: i64 = v_push(&mut l_docs, &docs_u);
+    let a13: i64 = v_push(&mut l_deps, &deps);
     let low_name: String = s_lower(&name);
     if v_contains(&mut tokens, &low_name) == false {
       let p: i64 = v_push(&mut tokens, &low_name);
@@ -1402,6 +2170,36 @@ fn main() -> i64 {
       ali = ali + 1;
     }
     qi = qi + 1;
+  }
+  // Reverse dependencies across the registry (computed).
+  let mut rd_i: i64 = 0;
+  while rd_i < v_len(&l_name) {
+    let target: String = v_get(&mut l_name, rd_i);
+    let mut rev: StrList = v_new();
+    let mut rd_j: i64 = 0;
+    while rd_j < v_len(&l_name) {
+      if rd_j != rd_i {
+        let dstr: String = v_get(&mut l_deps, rd_j);
+        let mut dparts: StrList = v_new();
+        let dm: i64 = split_csv(&dstr, &mut dparts);
+        if v_contains(&mut dparts, &target) {
+          let other: String = v_get(&mut l_name, rd_j);
+          let rp: i64 = v_push(&mut rev, &other);
+        }
+      }
+      rd_j = rd_j + 1;
+    }
+    let mut rev_j: String = string_new();
+    let rji: i64 = string_init(&mut rev_j);
+    let mut rd_k: i64 = 0;
+    while rd_k < v_len(&rev) {
+      if rd_k > 0 { let pp: bool = string_push_str(&mut rev_j, ","); }
+      let rn: String = v_get(&mut rev, rd_k);
+      let pa: bool = string_append_range(&mut rev_j, &rn, 0, string_len(&rn));
+      rd_k = rd_k + 1;
+    }
+    let rp2: i64 = v_push(&mut l_rdeps, &rev_j);
+    rd_i = rd_i + 1;
   }
   let tst: i64 = v_sort(&mut tokens);
   let mut tki: i64 = 0;
@@ -1461,6 +2259,7 @@ fn main() -> i64 {
   // link/focus defaults Tailwind utilities cannot express once.
   let mut css: String = s_new("<script src=\"/pirbaba-registry/assets/tailwind-browser.js\"></script><style type=\"text/tailwindcss\">@custom-variant dark (&:where([data-theme=\"dark\"], [data-theme=\"dark\"] *));@theme{--color-brand:#006a4e;--color-brand2:#00a86b;--color-mint:#2ee6a8;--color-term:#0a1f16;--color-termtext:#d9f7e7;--color-pine-50:#eaf2ec;--color-pine-100:#d7e3da;--color-pine-200:#b9ccc2;--color-pine-300:#a7bfb1;--color-pine-600:#52665b;--color-pine-800:#1e3d2d;--color-pine-900:#0d2017;--color-pine-950:#12211a;--shadow-card:0 1px 2px rgba(6,35,26,.06),0 8px 24px rgba(6,35,26,.07);--font-sans:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Bengali',sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}");
   let cs1: i64 = s_append(&mut css, "@layer base{html{scroll-behavior:smooth}body{line-height:1.55}a{color:var(--color-brand);text-decoration:none}a:hover{text-decoration:underline}:focus-visible{outline:3px solid var(--color-mint);outline-offset:2px;border-radius:4px}[data-theme=\"dark\"] a{color:var(--color-mint)}}");
+  let cs_md: i64 = s_append(&mut css, ".md{line-height:1.7;overflow-wrap:break-word}.md h1{font-size:1.9rem;font-weight:800;margin:1.2em 0 .5em;line-height:1.2}.md h2{font-size:1.45rem;font-weight:800;margin:1.6em 0 .5em;padding-bottom:.3em;border-bottom:1px solid rgba(128,160,140,.35)}.md h3{font-size:1.18rem;font-weight:750;margin:1.4em 0 .4em}.md h4{font-weight:700;margin:1.2em 0 .35em}.md p{margin:.75em 0}.md ul{list-style:disc;padding-left:1.5em;margin:.75em 0}.md ol{list-style:decimal;padding-left:1.5em;margin:.75em 0}.md li{margin:.3em 0}.md code{font-family:var(--font-mono);font-size:.88em;background:rgba(0,168,107,.13);padding:.12em .38em;border-radius:6px}.md pre code{background:none;padding:0}.md blockquote{border-left:4px solid var(--color-brand2);padding:.2em 0 .2em 1em;margin:1em 0;opacity:.88}.md hr{border:0;border-top:1px solid rgba(128,160,140,.4);margin:2em 0}.md table{width:100%;border-collapse:collapse;font-size:.92rem}.md th,.md td{border:1px solid rgba(128,160,140,.35);padding:.5em .7em;text-align:left}.md th{background:rgba(0,168,107,.1)}.md .anchor{opacity:0;margin-left:-1.15em;padding-right:.25em;vertical-align:middle}.md h1:hover .anchor,.md h2:hover .anchor,.md h3:hover .anchor{opacity:.75}.md img{max-width:100%}.tab-on{background:var(--color-brand)!important;color:#fff!important}.chip-on{background:var(--color-brand)!important;color:#fff!important;border-color:var(--color-brand)!important}");
   let cs2: i64 = s_append(&mut css, ".hero-pattern::before{content:'';position:absolute;inset:0;background-image:repeating-conic-gradient(rgba(255,255,255,.028) 0 25%,transparent 0 50%);background-size:22px 22px;pointer-events:none}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{body{background:#fff}}</style>");
   let tw_asset: String = s_cat(&root, "/assets/tailwind-browser.js");
   if exists(&tw_asset) == false {
@@ -1470,9 +2269,10 @@ fn main() -> i64 {
   }
   let theme_js: String = s_new("<script>(function(){try{var t=localStorage.getItem('pirbaba-theme');if(!t){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>");
   let mut js: String = s_new("<script>function toggleTheme(){var h=document.documentElement;var t=h.getAttribute('data-theme')==='dark'?'light':'dark';h.setAttribute('data-theme',t);try{localStorage.setItem('pirbaba-theme',t);}catch(e){}}");
-  let js1: i64 = s_append(&mut js, "function copyText(btn,text){function done(){var o=btn.textContent;btn.textContent='Copied ✓';setTimeout(function(){btn.textContent=o;},1600);}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){fallback();});}else{fallback();}function fallback(){var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){}document.body.removeChild(ta);}}");
-  let js2: i64 = s_append(&mut js, "document.addEventListener('click',function(ev){var b=ev.target.closest('[data-copy]');if(b){copyText(b,b.getAttribute('data-copy'));}});");
-  let js3: i64 = s_append(&mut js, "var q=document.getElementById('q');if(q){var cards=document.querySelectorAll('.card');var count=document.getElementById('count');var empty=document.getElementById('empty');var clear=document.getElementById('clear');function filter(){var v=q.value.trim().toLowerCase();var shown=0;for(var i=0;i<cards.length;i++){var hit=cards[i].getAttribute('data-search').indexOf(v)>=0;cards[i].style.display=hit?'':'none';if(hit){shown++;}}count.textContent=shown+' / '+cards.length+' packages · প্যাকেজ';empty.style.display=shown?'none':'block';clear.style.display=v?'block':'none';}q.addEventListener('input',filter);clear.addEventListener('click',function(){q.value='';filter();q.focus();});document.addEventListener('keydown',function(ev){if(ev.key==='/'&&document.activeElement!==q){ev.preventDefault();q.focus();}if(ev.key==='Escape'&&document.activeElement===q){q.value='';filter();}});filter();}</script>");
+  let js1: i64 = s_append(&mut js, "function copyText(btn,text){function done(){var o=btn.textContent;btn.textContent='Copied';setTimeout(function(){btn.textContent=o;},1600);}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){fallback();});}else{fallback();}function fallback(){var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){}document.body.removeChild(ta);}}");
+  let js2: i64 = s_append(&mut js, "document.addEventListener('click',function(ev){var b=ev.target.closest('[data-copy]');if(b){copyText(b,b.getAttribute('data-copy'));return;}var bp=ev.target.closest('[data-copy-pre]');if(bp){var pre=bp.parentElement.querySelector('pre');if(pre){copyText(bp,pre.textContent);}}});");
+  let js_tabs: i64 = s_append(&mut js, "var tabBtns=document.querySelectorAll('[data-tab]');if(tabBtns.length){function showTab(id){for(var i=0;i<tabBtns.length;i++){var on=tabBtns[i].getAttribute('data-tab')===id;tabBtns[i].setAttribute('aria-selected',on?'true':'false');tabBtns[i].classList.toggle('tab-on',on);var sec=document.getElementById('tab-'+tabBtns[i].getAttribute('data-tab'));if(sec){sec.style.display=on?'':'none';}}try{history.replaceState(null,'','#'+id);}catch(e){}}for(var i=0;i<tabBtns.length;i++){tabBtns[i].addEventListener('click',function(){showTab(this.getAttribute('data-tab'));});}var h=(location.hash||'').slice(1);if(h==='versions'||h==='dependencies'||h==='readme'){showTab(h);}else{showTab('readme');}}");
+  let js3: i64 = s_append(&mut js, "var q=document.getElementById('q');if(q){var grid=document.getElementById('grid');var cards=Array.prototype.slice.call(document.querySelectorAll('.card'));var count=document.getElementById('count');var empty=document.getElementById('empty');var clear=document.getElementById('clear');var sortSel=document.getElementById('sort');var signedOnly=document.getElementById('signed-only');var chips=document.querySelectorAll('[data-chip]');var activeChip='';function apply(){var v=q.value.trim().toLowerCase();var shown=0;for(var i=0;i<cards.length;i++){var c=cards[i];var hit=c.getAttribute('data-search').indexOf(v)>=0;if(signedOnly&&signedOnly.checked&&c.getAttribute('data-signed')!=='1'){hit=false;}if(activeChip&&(c.getAttribute('data-keywords')||'').split(',').indexOf(activeChip)<0){hit=false;}c.style.display=hit?'':'none';if(hit){shown++;}}count.textContent=shown+' / '+cards.length+' packages · প্যাকেজ';empty.style.display=shown?'none':'block';clear.style.display=v?'block':'none';}function doSort(){var mode=sortSel?sortSel.value:'name';cards.sort(function(a,b){if(mode==='version'){return b.getAttribute('data-verkey').localeCompare(a.getAttribute('data-verkey'));}return a.getAttribute('data-name').localeCompare(b.getAttribute('data-name'));});for(var i=0;i<cards.length;i++){grid.appendChild(cards[i]);}}q.addEventListener('input',apply);clear.addEventListener('click',function(){q.value='';apply();q.focus();});if(sortSel){sortSel.addEventListener('change',function(){doSort();apply();});}if(signedOnly){signedOnly.addEventListener('change',apply);}for(var ci=0;ci<chips.length;ci++){chips[ci].addEventListener('click',function(){var k=this.getAttribute('data-chip');activeChip=(activeChip===k?'':k);for(var j=0;j<chips.length;j++){chips[j].classList.toggle('chip-on',chips[j].getAttribute('data-chip')===activeChip);}apply();});}document.addEventListener('keydown',function(ev){if(ev.key==='/'&&document.activeElement!==q){ev.preventDefault();q.focus();}if(ev.key==='Escape'&&document.activeElement===q){q.value='';apply();}});doSort();apply();}</script>");
   // Stats: packages / versions / signed versions (computed).
   let mut signed_versions: i64 = 0;
   let mut svi: i64 = 0;
@@ -1489,7 +2289,7 @@ fn main() -> i64 {
   let h4: i64 = s_append2(&mut home, &css);
   let h5: i64 = s_append(&mut home, "</head><body class=\"bg-[#f3f7f4] font-sans text-pine-950 antialiased dark:bg-[#07130e] dark:text-pine-50\"><a class=\"sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[99] focus:rounded-lg focus:bg-white focus:px-3.5 focus:py-2 dark:focus:bg-pine-900\" href=\"#packages\">Skip to packages</a><header class=\"sticky top-0 z-50 border-b border-pine-100 bg-white/85 backdrop-blur-md dark:border-pine-800 dark:bg-pine-950/85 print:hidden\"><div class=\"mx-auto flex max-w-[1120px] items-center gap-3.5 px-5 py-2.5 max-[640px]:gap-2 max-[640px]:px-3.5 max-[640px]:py-2\"><a class=\"flex items-center gap-2.5 text-lg font-extrabold text-pine-950 no-underline hover:no-underline dark:text-pine-50 max-[640px]:text-base max-[640px]:whitespace-nowrap\" href=\"index.html\">");
   let h6: i64 = s_append2(&mut home, &logo);
-  let h7: i64 = s_append(&mut home, "<span>Pirbaba Registry</span></a><nav class=\"ml-auto flex items-center gap-1\" aria-label=\"Main\"><a class=\"rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"#packages\">Packages</a><a class=\"hidden rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline sm:block dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"https://github.com/Pirbaba-lang/pirbaba-lang\">Language</a><a class=\"hidden rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline sm:block dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"https://github.com/Pirbaba-lang\">GitHub</a><button class=\"cursor-pointer rounded-lg border border-pine-200 bg-white px-3 py-2 font-semibold whitespace-nowrap text-pine-950 hover:bg-pine-50 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50 dark:hover:bg-pine-800 max-[640px]:px-2 max-[640px]:py-1.5 print:hidden\" type=\"button\" onclick=\"toggleTheme()\" aria-label=\"Toggle dark mode\">◐ Theme</button></nav></div></header>");
+  let h7: i64 = s_append(&mut home, "<span>Pirbaba Registry</span></a><nav class=\"ml-auto flex items-center gap-1\" aria-label=\"Main\"><a class=\"rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"#packages\">Packages</a><a class=\"hidden rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline sm:block dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"https://github.com/Pirbaba-lang/pirbaba-lang\">Language</a><a class=\"hidden rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline sm:block dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"https://github.com/Pirbaba-lang\">GitHub</a><button class=\"cursor-pointer rounded-lg border border-pine-200 bg-white px-3 py-2 font-semibold whitespace-nowrap text-pine-950 hover:bg-pine-50 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50 dark:hover:bg-pine-800 max-[640px]:px-2 max-[640px]:py-1.5 print:hidden\" type=\"button\" onclick=\"toggleTheme()\" aria-label=\"Toggle dark mode\"><svg class=\"inline-block h-4 w-4 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z\"/></svg> Theme</button></nav></div></header>");
   let h8: i64 = s_append(&mut home, "<section class=\"hero-pattern relative overflow-hidden bg-gradient-to-br from-[#04150e] via-[#063d2a] to-brand text-emerald-50\"><div class=\"relative mx-auto max-w-[1120px] px-5 pt-[52px] pb-11 max-[640px]:px-[18px] max-[640px]:pt-[38px] max-[640px]:pb-[34px]\"><h1 class=\"m-0 mb-2.5 text-[clamp(32px,5vw,52px)] leading-[1.08] font-bold tracking-[-0.02em]\">Packages for Pirbaba.<br><span lang=\"bn\">পিরবাবার প্যাকেজ।</span></h1><p class=\"m-0 mb-[22px] max-w-[720px] text-lg text-[#c9ecda]\">Signed source packages for the trilingual language — English = <span lang=\"bn\">বাংলা</span> = Banglish, 1:1:1.</p>");
   let h9: i64 = s_append(&mut home, "<div class=\"relative max-w-[760px] rounded-[14px] border border-mint/35 bg-term py-4 pr-[88px] pl-[18px] shadow-[0_18px_40px_rgba(0,0,0,.28)] max-[640px]:py-3.5 max-[640px]:pr-[76px] max-[640px]:pl-3.5\"><button class=\"absolute top-2.5 right-2.5 cursor-pointer rounded-lg border border-mint/50 bg-transparent px-3 py-1 text-[13px] font-semibold text-mint hover:bg-mint/10 print:hidden\" type=\"button\" data-copy=\"export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry&#10;pirbaba search gui&#10;pirbaba add gui&#10;pirbaba fetch\">Copy</button><pre class=\"m-0 overflow-auto font-mono text-sm leading-[1.65] whitespace-pre text-termtext max-[640px]:text-[11.5px]\">export PIRBABA_REGISTRY=https://pirbaba-lang.github.io/pirbaba-registry\npirbaba search gui\npirbaba add gui\npirbaba fetch</pre></div>");
   let h10: i64 = s_append(&mut home, "<div class=\"mt-[22px] flex flex-wrap gap-2.5\"><span class=\"rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-bold\"><span class=\"text-mint\">");
@@ -1499,7 +2299,38 @@ fn main() -> i64 {
   let h14: i64 = s_append(&mut home, "</span> versions</span><span class=\"rounded-full border border-white/20 bg-white/10 px-4 py-1.5 font-bold\"><span class=\"text-mint\">");
   let h15: i64 = append_num(&mut home, signed_versions);
   let h16: i64 = s_append(&mut home, "</span> signed / <span lang=\"bn\">স্বাক্ষরিত</span></span></div></div></section>");
-  let h17: i64 = s_append(&mut home, "<main class=\"mx-auto max-w-[1120px] px-5 pt-[30px] pb-11 max-[640px]:px-4 max-[640px]:pt-[22px] max-[640px]:pb-9\" id=\"packages\"><form class=\"flex items-center gap-2.5 print:hidden\" role=\"search\" onsubmit=\"return false\"><div class=\"relative flex-1\"><input class=\"w-full rounded-xl border-[1.5px] border-pine-200 bg-white px-4 py-3.5 pr-11 text-base text-pine-950 outline-none focus:border-brand2 focus:ring-[3px] focus:ring-brand2/20 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50\" id=\"q\" type=\"search\" autocomplete=\"off\" aria-label=\"Search packages\" placeholder=\"Search packages / প্যাকেজ খুঁজুন — gui, janala, জানালা, clap…\"><button class=\"absolute top-1/2 right-2 hidden h-[30px] w-[30px] -translate-y-1/2 cursor-pointer rounded-full border-0 bg-pine-50 text-base text-pine-600 dark:bg-pine-800 dark:text-pine-300\" id=\"clear\" type=\"button\" aria-label=\"Clear search\">×</button></div></form>");
+  let h17: i64 = s_append(&mut home, "<main class=\"mx-auto max-w-[1120px] px-5 pt-[30px] pb-11 max-[640px]:px-4 max-[640px]:pt-[22px] max-[640px]:pb-9\" id=\"packages\"><form class=\"flex items-center gap-2.5 print:hidden\" role=\"search\" onsubmit=\"return false\"><div class=\"relative flex-1\"><input class=\"w-full rounded-xl border-[1.5px] border-pine-200 bg-white px-4 py-3.5 pr-11 text-base text-pine-950 outline-none focus:border-brand2 focus:ring-[3px] focus:ring-brand2/20 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50\" id=\"q\" type=\"search\" autocomplete=\"off\" aria-label=\"Search packages\" placeholder=\"Search packages / প্যাকেজ খুঁজুন — gui, janala, জানালা, clap…\"><button class=\"absolute top-1/2 right-2 hidden h-[30px] w-[30px] -translate-y-1/2 cursor-pointer rounded-full border-0 bg-pine-50 text-base text-pine-600 dark:bg-pine-800 dark:text-pine-300\" id=\"clear\" type=\"button\" aria-label=\"Clear search\"><svg class=\"inline-block h-4 w-4 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 5l14 14M19 5L5 19\"/></svg></button></div></form>");
+  // Browse facets (depth19): sort, signed-only, keyword chips.
+  let hc1: i64 = s_append(&mut home, "<div class=\"mt-4 flex flex-wrap items-center gap-3 print:hidden\"><label class=\"inline-flex items-center gap-2 font-semibold text-pine-600 dark:text-pine-300\">Sort <select class=\"cursor-pointer rounded-lg border border-pine-200 bg-white px-2.5 py-2 font-semibold text-pine-950 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50\" id=\"sort\" aria-label=\"Sort packages\"><option value=\"name\">Name</option><option value=\"version\">Newest version</option></select></label><label class=\"inline-flex cursor-pointer items-center gap-2 font-semibold text-pine-600 dark:text-pine-300\"><input class=\"h-4 w-4 accent-[#006a4e]\" type=\"checkbox\" id=\"signed-only\"> Signed only</label><div class=\"flex flex-wrap gap-1.5\" role=\"group\" aria-label=\"Keyword filters\">");
+  let mut all_kw: StrList = v_new();
+  let mut kw_i: i64 = 0;
+  while kw_i < v_len(&l_kw) {
+    let kws: String = v_get(&mut l_kw, kw_i);
+    let mut kparts: StrList = v_new();
+    let km: i64 = split_csv(&kws, &mut kparts);
+    let mut kw_j: i64 = 0;
+    while kw_j < v_len(&kparts) {
+      let k1: String = v_get(&mut kparts, kw_j);
+      let k1t: String = s_trim(&k1);
+      if v_contains(&mut all_kw, &k1t) == false {
+        let kp: i64 = v_push(&mut all_kw, &k1t);
+      }
+      kw_j = kw_j + 1;
+    }
+    kw_i = kw_i + 1;
+  }
+  let kw_sort: i64 = v_sort(&mut all_kw);
+  let mut chip_i: i64 = 0;
+  while chip_i < v_len(&all_kw) {
+    let chip: String = v_get(&mut all_kw, chip_i);
+    let ch1: i64 = s_append(&mut home, "<button class=\"cursor-pointer rounded-full border border-pine-200 bg-white px-3 py-1 text-[13px] font-bold text-brand hover:border-brand2 dark:border-pine-800 dark:bg-pine-900 dark:text-mint\" type=\"button\" data-chip=\"");
+    let ch2: i64 = html_escape(&mut home, &chip);
+    let ch3: i64 = s_append(&mut home, "\">");
+    let ch4: i64 = html_escape(&mut home, &chip);
+    let ch5: i64 = s_append(&mut home, "</button>");
+    chip_i = chip_i + 1;
+  }
+  let hc2: i64 = s_append(&mut home, "</div></div>");
   let h18: i64 = s_append(&mut home, "<p class=\"mx-0.5 my-3.5 font-semibold text-pine-600 dark:text-pine-300\" id=\"count\" aria-live=\"polite\"></p><div class=\"grid gap-[18px] [grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))]\" id=\"grid\">\n");
   let mut ui_i: i64 = 0;
   while ui_i < v_len(&l_name) {
@@ -1510,6 +2341,8 @@ fn main() -> i64 {
     let lc: String = v_get(&mut l_lic, ui_i);
     let sg: String = v_get(&mut l_sig, ui_i);
     let oc: String = v_get(&mut l_ownc, ui_i);
+    let kwc: String = v_get(&mut l_kw, ui_i);
+    let catc: String = v_get(&mut l_cat, ui_i);
     let al: String = aliases_text(&nm);
     let mut search_text: String = s_lower(&nm);
     let st1: i64 = s_append(&mut search_text, " ");
@@ -1517,8 +2350,35 @@ fn main() -> i64 {
     let st2: i64 = s_append2(&mut search_text, &low_ds);
     let st3: i64 = s_append(&mut search_text, " ");
     let st4: i64 = s_append2(&mut search_text, &al);
+    let st5: i64 = s_append(&mut search_text, " ");
+    let low_kw: String = s_lower(&kwc);
+    let st6: i64 = s_append2(&mut search_text, &low_kw);
+    let st7: i64 = s_append(&mut search_text, " ");
+    let low_cat: String = s_lower(&catc);
+    let st8: i64 = s_append2(&mut search_text, &low_cat);
     let c1: i64 = s_append(&mut home, "<article class=\"card flex flex-col gap-2.5 rounded-2xl border border-pine-100 bg-white p-5 shadow-card transition duration-150 hover:-translate-y-[3px] hover:border-brand2 dark:border-pine-800 dark:bg-pine-900 motion-reduce:transition-none motion-reduce:hover:translate-y-0\" data-search=\"");
     let c2: i64 = html_escape(&mut home, &search_text);
+    let c2b: i64 = s_append(&mut home, "\" data-name=\"");
+    let c2c: i64 = html_escape(&mut home, &nm);
+    let c2d: i64 = s_append(&mut home, "\" data-signed=\"");
+    if string_len(&sg) > 0 { let c2e: i64 = s_append(&mut home, "1"); }
+    if string_len(&sg) == 0 { let c2e: i64 = s_append(&mut home, "0"); }
+    let c2f: i64 = s_append(&mut home, "\" data-keywords=\"");
+    // keywords normalized: comma-joined trimmed
+    let mut kw_parts: StrList = v_new();
+    let kw_m: i64 = split_csv(&kwc, &mut kw_parts);
+    let mut kw_pi: i64 = 0;
+    while kw_pi < v_len(&kw_parts) {
+      if kw_pi > 0 { let ksep: i64 = s_append(&mut home, ","); }
+      let kw_one0: String = v_get(&mut kw_parts, kw_pi);
+      let kw_one: String = s_trim(&kw_one0);
+      let kw_esc: i64 = html_escape(&mut home, &kw_one);
+      kw_pi = kw_pi + 1;
+    }
+    let c2g: i64 = s_append(&mut home, "\" data-verkey=\"");
+    let vk0: i64 = append_num(&mut home, ver_part(&vr, 0) + 10000);
+    let vk1: i64 = append_num(&mut home, ver_part(&vr, 1) + 10000);
+    let vk2: i64 = append_num(&mut home, ver_part(&vr, 2) + 10000);
     let c3: i64 = s_append(&mut home, "\"><h2 class=\"m-0 flex flex-wrap items-center gap-2 text-[22px] font-bold\"><a href=\"p/");
     let c4: i64 = html_escape(&mut home, &nm);
     let c5: i64 = s_append(&mut home, ".html\">");
@@ -1527,7 +2387,7 @@ fn main() -> i64 {
     let c8: i64 = html_escape(&mut home, &vr);
     let c9: i64 = s_append(&mut home, "</span>");
     if string_len(&sg) > 0 {
-      let cb: i64 = s_append(&mut home, "<span class=\"inline-flex items-center gap-1 rounded-full border border-pine-100 bg-[#dcf5e7] px-[11px] py-0.5 text-[12.5px] font-bold text-[#00573f] dark:border-pine-800 dark:bg-[#0d3524] dark:text-mint\">✓ signed · <span lang=\"bn\">স্বাক্ষরিত</span></span>");
+      let cb: i64 = s_append(&mut home, "<span class=\"inline-flex items-center gap-1 rounded-full border border-pine-100 bg-[#dcf5e7] px-[11px] py-0.5 text-[12.5px] font-bold text-[#00573f] dark:border-pine-800 dark:bg-[#0d3524] dark:text-mint\"><svg class=\"inline-block h-4 w-4 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3l7 2.6V11c0 4.6-3 7.7-7 9.5C8 18.7 5 15.6 5 11V5.6z\"/><path d=\"m9 11.5 2 2 4-4.5\"/></svg> signed · <span lang=\"bn\">স্বাক্ষরিত</span></span>");
     }
     if string_len(&sg) == 0 {
       let cb: i64 = s_append(&mut home, "<span class=\"inline-flex items-center gap-1 rounded-full border border-pine-100 bg-[#fdf0d5] px-[11px] py-0.5 text-[12.5px] font-bold text-[#8a5a00] dark:border-pine-800 dark:bg-[#3a2c07] dark:text-[#ffd27a]\">unsigned</span>");
@@ -1543,8 +2403,28 @@ fn main() -> i64 {
     let c10: i64 = s_append(&mut home, "</div><p class=\"m-0 line-clamp-3 min-h-[3em] text-pine-600 dark:text-pine-300\">");
     let c11: i64 = html_escape(&mut home, &ds);
     let c12: i64 = s_append(&mut home, "</p>");
+    if v_len(&kw_parts) > 0 {
+      let ck0: i64 = s_append(&mut home, "<div class=\"flex flex-wrap gap-1.5\">");
+      let mut ck_i: i64 = 0;
+      while ck_i < v_len(&kw_parts) {
+        if ck_i < 5 {
+          let kw_one0: String = v_get(&mut kw_parts, ck_i);
+          let kw_one: String = s_trim(&kw_one0);
+          let ck1: i64 = s_append(&mut home, "<span class=\"inline-flex items-center gap-1 rounded-md bg-pine-50 px-2 py-0.5 text-xs font-semibold text-pine-600 dark:bg-pine-800 dark:text-pine-300\">");
+          let tag_ic: String = icon("tag");
+          let ck2: i64 = s_append2(&mut home, &tag_ic);
+          let ck3: i64 = html_escape(&mut home, &kw_one);
+          let ck4: i64 = s_append(&mut home, "</span>");
+        }
+        ck_i = ck_i + 1;
+      }
+      let ck9: i64 = s_append(&mut home, "</div>");
+    }
     if string_len(&oc) > 0 {
-      let co1: i64 = s_append(&mut home, "<p class=\"m-0 text-sm text-pine-600 dark:text-pine-300\">by ");
+      let co0: i64 = s_append(&mut home, "<p class=\"m-0 flex items-center gap-2 text-sm text-pine-600 dark:text-pine-300\"><span class=\"inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand text-[11px] font-extrabold text-white\" aria-hidden=\"true\">");
+      let ini: String = initials(&oc);
+      let co0b: i64 = html_escape(&mut home, &ini);
+      let co1: i64 = s_append(&mut home, "</span>by ");
       let co2: i64 = html_escape(&mut home, &oc);
       let co3: i64 = s_append(&mut home, "</p>");
     }
@@ -1577,6 +2457,13 @@ fn main() -> i64 {
     let lc: String = v_get(&mut l_lic, pg_i);
     let sg: String = v_get(&mut l_sig, pg_i);
     let oc: String = v_get(&mut l_ownc, pg_i);
+    let kwp: String = v_get(&mut l_kw, pg_i);
+    let catp: String = v_get(&mut l_cat, pg_i);
+    let repop: String = v_get(&mut l_repo, pg_i);
+    let homep: String = v_get(&mut l_home, pg_i);
+    let docsp: String = v_get(&mut l_docs, pg_i);
+    let depsp: String = v_get(&mut l_deps, pg_i);
+    let rdepsp: String = v_get(&mut l_rdeps, pg_i);
     let mut ver_count: i64 = 0;
     let mut vc_i: i64 = 0;
     while vc_i < v_len(&e_name) {
@@ -1601,7 +2488,7 @@ fn main() -> i64 {
     let p3: i64 = s_append2(&mut page, &css);
     let p4: i64 = s_append(&mut page, "</head><body class=\"bg-[#f3f7f4] font-sans text-pine-950 antialiased dark:bg-[#07130e] dark:text-pine-50\"><a class=\"sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[99] focus:rounded-lg focus:bg-white focus:px-3.5 focus:py-2 dark:focus:bg-pine-900\" href=\"#main\">Skip to content</a><header class=\"sticky top-0 z-50 border-b border-pine-100 bg-white/85 backdrop-blur-md dark:border-pine-800 dark:bg-pine-950/85 print:hidden\"><div class=\"mx-auto flex max-w-[1120px] items-center gap-3.5 px-5 py-2.5 max-[640px]:gap-2 max-[640px]:px-3.5 max-[640px]:py-2\"><a class=\"flex items-center gap-2.5 text-lg font-extrabold text-pine-950 no-underline hover:no-underline dark:text-pine-50 max-[640px]:text-base max-[640px]:whitespace-nowrap\" href=\"../index.html\">");
     let p4b: i64 = s_append2(&mut page, &logo);
-    let p4c: i64 = s_append(&mut page, "<span>Pirbaba Registry</span></a><nav class=\"ml-auto flex items-center gap-1\" aria-label=\"Main\"><a class=\"rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"../index.html#packages\">Packages</a><a class=\"hidden rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline sm:block dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"https://github.com/Pirbaba-lang/pirbaba-lang\">Language</a><a class=\"hidden rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline sm:block dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"https://github.com/Pirbaba-lang\">GitHub</a><button class=\"cursor-pointer rounded-lg border border-pine-200 bg-white px-3 py-2 font-semibold whitespace-nowrap text-pine-950 hover:bg-pine-50 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50 dark:hover:bg-pine-800 max-[640px]:px-2 max-[640px]:py-1.5 print:hidden\" type=\"button\" onclick=\"toggleTheme()\" aria-label=\"Toggle dark mode\">◐ Theme</button></nav></div></header>");
+    let p4c: i64 = s_append(&mut page, "<span>Pirbaba Registry</span></a><nav class=\"ml-auto flex items-center gap-1\" aria-label=\"Main\"><a class=\"rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"../index.html#packages\">Packages</a><a class=\"hidden rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline sm:block dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"https://github.com/Pirbaba-lang/pirbaba-lang\">Language</a><a class=\"hidden rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline sm:block dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"https://github.com/Pirbaba-lang\">GitHub</a><button class=\"cursor-pointer rounded-lg border border-pine-200 bg-white px-3 py-2 font-semibold whitespace-nowrap text-pine-950 hover:bg-pine-50 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50 dark:hover:bg-pine-800 max-[640px]:px-2 max-[640px]:py-1.5 print:hidden\" type=\"button\" onclick=\"toggleTheme()\" aria-label=\"Toggle dark mode\"><svg class=\"inline-block h-4 w-4 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z\"/></svg> Theme</button></nav></div></header>");
     let p4d: i64 = s_append(&mut page, "<main class=\"mx-auto max-w-[1120px] px-5 pt-[30px] pb-11 max-[640px]:px-4 max-[640px]:pt-[22px] max-[640px]:pb-9\" id=\"main\"><p class=\"m-0 mb-3.5 font-semibold text-pine-600 dark:text-pine-300\"><a href=\"../index.html\">Registry</a> / <a class=\"rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"../index.html#packages\">Packages</a> / ");
     let p4e: i64 = html_escape(&mut page, &nm);
     let p4f: i64 = s_append(&mut page, "</p><div ><h1 class=\"m-0 mb-2 flex flex-wrap items-center gap-2.5 text-[clamp(30px,4.5vw,44px)] leading-tight font-bold tracking-[-0.02em]\">");
@@ -1610,7 +2497,7 @@ fn main() -> i64 {
     let p7: i64 = html_escape(&mut page, &vr);
     let p7b: i64 = s_append(&mut page, "</span>");
     if string_len(&sg) > 0 {
-      let pb: i64 = s_append(&mut page, "<span class=\"inline-flex items-center gap-1 rounded-full border border-pine-100 bg-[#dcf5e7] px-[11px] py-0.5 text-[12.5px] font-bold text-[#00573f] dark:border-pine-800 dark:bg-[#0d3524] dark:text-mint\">✓ signed · <span lang=\"bn\">স্বাক্ষরিত</span></span>");
+      let pb: i64 = s_append(&mut page, "<span class=\"inline-flex items-center gap-1 rounded-full border border-pine-100 bg-[#dcf5e7] px-[11px] py-0.5 text-[12.5px] font-bold text-[#00573f] dark:border-pine-800 dark:bg-[#0d3524] dark:text-mint\"><svg class=\"inline-block h-4 w-4 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3l7 2.6V11c0 4.6-3 7.7-7 9.5C8 18.7 5 15.6 5 11V5.6z\"/><path d=\"m9 11.5 2 2 4-4.5\"/></svg> signed · <span lang=\"bn\">স্বাক্ষরিত</span></span>");
     }
     if string_len(&sg) == 0 {
       let pb: i64 = s_append(&mut page, "<span class=\"inline-flex items-center gap-1 rounded-full border border-pine-100 bg-[#fdf0d5] px-[11px] py-0.5 text-[12.5px] font-bold text-[#8a5a00] dark:border-pine-800 dark:bg-[#3a2c07] dark:text-[#ffd27a]\">unsigned</span>");
@@ -1630,7 +2517,74 @@ fn main() -> i64 {
     let p13d: i64 = s_append(&mut page, "@");
     let p13e: i64 = html_escape(&mut page, &vr);
     let p14: i64 = s_append(&mut page, "\npirbaba fetch</pre></div></section>");
-    let p14b: i64 = s_append(&mut page, "<section class=\"mb-[22px] rounded-2xl border border-pine-100 bg-white p-5 shadow-card dark:border-pine-800 dark:bg-pine-900\"><h2 class=\"m-0 mb-3.5 text-xl font-bold\">Versions · <span lang=\"bn\">সংস্করণ</span></h2><div class=\"overflow-x-auto rounded-xl border border-pine-100 dark:border-pine-800\"><table class=\"w-full min-w-[540px] border-collapse bg-white dark:bg-pine-900\"><caption class=\"sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[99] focus:rounded-lg focus:bg-white focus:px-3.5 focus:py-2 dark:focus:bg-pine-900\">All published versions</caption><thead><tr><th class=\"border-b border-pine-100 bg-pine-50 px-3.5 py-[11px] text-left align-top text-[13px] font-bold tracking-[0.04em] text-pine-600 uppercase dark:border-pine-800 dark:bg-pine-800 dark:text-pine-300\" scope=\"col\">Version</th><th class=\"border-b border-pine-100 bg-pine-50 px-3.5 py-[11px] text-left align-top text-[13px] font-bold tracking-[0.04em] text-pine-600 uppercase dark:border-pine-800 dark:bg-pine-800 dark:text-pine-300\" scope=\"col\">Status</th><th class=\"border-b border-pine-100 bg-pine-50 px-3.5 py-[11px] text-left align-top text-[13px] font-bold tracking-[0.04em] text-pine-600 uppercase dark:border-pine-800 dark:bg-pine-800 dark:text-pine-300\" scope=\"col\">Checksum</th><th class=\"border-b border-pine-100 bg-pine-50 px-3.5 py-[11px] text-left align-top text-[13px] font-bold tracking-[0.04em] text-pine-600 uppercase dark:border-pine-800 dark:bg-pine-800 dark:text-pine-300\" scope=\"col\">Signature</th><th class=\"border-b border-pine-100 bg-pine-50 px-3.5 py-[11px] text-left align-top text-[13px] font-bold tracking-[0.04em] text-pine-600 uppercase dark:border-pine-800 dark:bg-pine-800 dark:text-pine-300\" scope=\"col\">Meta</th></tr></thead><tbody>\n");
+    // Tabs: README | Versions | Dependencies (crates.io anatomy)
+    let tb0: i64 = s_append(&mut page, "<nav class=\"mb-[22px] flex flex-wrap gap-2 print:hidden\" role=\"tablist\" aria-label=\"Package sections\">");
+    let tb1: i64 = s_append(&mut page, "<button class=\"inline-flex cursor-pointer items-center gap-2 rounded-full border border-pine-200 bg-white px-4 py-2 font-bold text-pine-950 hover:border-brand2 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50\" type=\"button\" role=\"tab\" data-tab=\"readme\" aria-selected=\"true\">");
+    let tb_ic1: String = icon("book");
+    let tb1b: i64 = s_append2(&mut page, &tb_ic1);
+    let tb1c: i64 = s_append(&mut page, "README</button>");
+    let tb2: i64 = s_append(&mut page, "<button class=\"inline-flex cursor-pointer items-center gap-2 rounded-full border border-pine-200 bg-white px-4 py-2 font-bold text-pine-950 hover:border-brand2 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50\" type=\"button\" role=\"tab\" data-tab=\"versions\" aria-selected=\"false\">");
+    let tb_ic2: String = icon("clock");
+    let tb2b: i64 = s_append2(&mut page, &tb_ic2);
+    let tb2c: i64 = s_append(&mut page, "Versions</button>");
+    let tb3: i64 = s_append(&mut page, "<button class=\"inline-flex cursor-pointer items-center gap-2 rounded-full border border-pine-200 bg-white px-4 py-2 font-bold text-pine-950 hover:border-brand2 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50\" type=\"button\" role=\"tab\" data-tab=\"dependencies\" aria-selected=\"false\">");
+    let tb_ic3: String = icon("layers");
+    let tb3b: i64 = s_append2(&mut page, &tb_ic3);
+    let tb3c: i64 = s_append(&mut page, "Dependencies</button></nav>");
+    // README viewer: full rendered markdown + TOC + raw link.
+    let rd0: String = s_join3(&root, "/", &nm);
+    let rd1: String = s_join3(&rd0, "/", &vr);
+    let rd2: String = s_cat(&rd1, "/README.md");
+    let rm0: i64 = s_append(&mut page, "<section class=\"mb-[22px] rounded-2xl border border-pine-100 bg-white p-5 shadow-card dark:border-pine-800 dark:bg-pine-900 max-[640px]:p-4\" id=\"tab-readme\" role=\"tabpanel\">");
+    if exists(&rd2) {
+      let readme: String = read_file_new(&rd2);
+      let mut toc: StrList = v_new();
+      let rendered: String = md_render(&readme, &nm, &vr, &mut toc);
+      let rm1: i64 = s_append(&mut page, "<div class=\"mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-pine-100 pb-3 dark:border-pine-800\"><span class=\"inline-flex items-center gap-2 font-bold\">");
+      let rm_ic: String = icon("book");
+      let rm1b: i64 = s_append2(&mut page, &rm_ic);
+      let rm1c: i64 = s_append(&mut page, "README.md</span><a class=\"inline-flex items-center gap-1.5 font-semibold\" href=\"../packages/");
+      let rm2: i64 = html_escape(&mut page, &nm);
+      let rm3: i64 = s_append(&mut page, "/");
+      let rm4: i64 = html_escape(&mut page, &vr);
+      let rm5: i64 = s_append(&mut page, "/files/README.md\">Raw");
+      let rm_ic2: String = icon("external");
+      let rm5b: i64 = s_append2(&mut page, &rm_ic2);
+      let rm5c: i64 = s_append(&mut page, "</a></div>");
+      if v_len(&toc) > 0 {
+        let tc0: i64 = s_append(&mut page, "<nav class=\"mb-5 rounded-xl bg-pine-50 p-4 dark:bg-pine-800/60\" aria-label=\"README contents\"><p class=\"m-0 mb-2 text-[13px] font-bold tracking-[0.05em] text-pine-600 uppercase dark:text-pine-300\">Contents</p><ul class=\"m-0 grid gap-1 p-0 [overflow-wrap:anywhere]\" style=\"list-style:none\">");
+        let mut tc_i: i64 = 0;
+        while tc_i < v_len(&toc) {
+          let entry: String = v_get(&mut toc, tc_i);
+          // entry = level|slug|text
+          let bar1: i64 = find_byte_from(&entry, 0, 124);
+          let bar2: i64 = find_byte_from(&entry, bar1 + 1, 124);
+          let lvl_s: String = sub_str(&entry, 0, bar1);
+          let slug_s: String = sub_str(&entry, bar1 + 1, bar2 - bar1 - 1);
+          let text_s: String = sub_str(&entry, bar2 + 1, string_len(&entry) - bar2 - 1);
+          if s_eq(&lvl_s, "3") {
+            let tc1: i64 = s_append(&mut page, "<li class=\"pl-4\"><a href=\"#");
+          }
+          if s_eq(&lvl_s, "3") == false {
+            let tc1: i64 = s_append(&mut page, "<li><a href=\"#");
+          }
+          let tc2: i64 = html_escape(&mut page, &slug_s);
+          let tc3: i64 = s_append(&mut page, "\">");
+          let tc4: i64 = html_escape(&mut page, &text_s);
+          let tc5: i64 = s_append(&mut page, "</a></li>");
+          tc_i = tc_i + 1;
+        }
+        let tc9: i64 = s_append(&mut page, "</ul></nav>");
+      }
+      let rm6: i64 = s_append(&mut page, "<article class=\"md\">");
+      let rm7: i64 = s_append2(&mut page, &rendered);
+      let rm8: i64 = s_append(&mut page, "</article>");
+    }
+    if exists(&rd2) == false {
+      let rm9: i64 = s_append(&mut page, "<p class=\"m-0 text-pine-600 dark:text-pine-300\">No README in this package version.</p>");
+    }
+    let rm10: i64 = s_append(&mut page, "</section>");
+    let p14b: i64 = s_append(&mut page, "<section class=\"mb-[22px] rounded-2xl border border-pine-100 bg-white p-5 shadow-card dark:border-pine-800 dark:bg-pine-900\" id=\"tab-versions\" role=\"tabpanel\" style=\"display:none\"><h2 class=\"m-0 mb-3.5 text-xl font-bold\">Versions · <span lang=\"bn\">সংস্করণ</span></h2><div class=\"overflow-x-auto rounded-xl border border-pine-100 dark:border-pine-800\"><table class=\"w-full min-w-[540px] border-collapse bg-white dark:bg-pine-900\"><caption class=\"sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[99] focus:rounded-lg focus:bg-white focus:px-3.5 focus:py-2 dark:focus:bg-pine-900\">All published versions</caption><thead><tr><th class=\"border-b border-pine-100 bg-pine-50 px-3.5 py-[11px] text-left align-top text-[13px] font-bold tracking-[0.04em] text-pine-600 uppercase dark:border-pine-800 dark:bg-pine-800 dark:text-pine-300\" scope=\"col\">Version</th><th class=\"border-b border-pine-100 bg-pine-50 px-3.5 py-[11px] text-left align-top text-[13px] font-bold tracking-[0.04em] text-pine-600 uppercase dark:border-pine-800 dark:bg-pine-800 dark:text-pine-300\" scope=\"col\">Status</th><th class=\"border-b border-pine-100 bg-pine-50 px-3.5 py-[11px] text-left align-top text-[13px] font-bold tracking-[0.04em] text-pine-600 uppercase dark:border-pine-800 dark:bg-pine-800 dark:text-pine-300\" scope=\"col\">Checksum</th><th class=\"border-b border-pine-100 bg-pine-50 px-3.5 py-[11px] text-left align-top text-[13px] font-bold tracking-[0.04em] text-pine-600 uppercase dark:border-pine-800 dark:bg-pine-800 dark:text-pine-300\" scope=\"col\">Signature</th><th class=\"border-b border-pine-100 bg-pine-50 px-3.5 py-[11px] text-left align-top text-[13px] font-bold tracking-[0.04em] text-pine-600 uppercase dark:border-pine-800 dark:bg-pine-800 dark:text-pine-300\" scope=\"col\">Meta</th></tr></thead><tbody>\n");
     let mut ei3: i64 = 0;
     while ei3 < v_len(&e_name) {
       let en: String = v_get(&mut e_name, ei3);
@@ -1664,8 +2618,11 @@ fn main() -> i64 {
         if string_len(&eg) > 0 {
           let r7b: i64 = s_append(&mut page, " title=\"");
           let r7c: i64 = html_escape(&mut page, &eg);
-          let r7d: i64 = s_append(&mut page, "\">✓ ");
+          let r7d: i64 = s_append(&mut page, "\"><span class=\"inline-flex items-center gap-1 text-brand dark:text-mint\">");
+          let sh_ic: String = icon("shield");
+          let r7e: i64 = s_append2(&mut page, &sh_ic);
           let r8: i64 = append_trunc(&mut page, &eg, 18);
+          let r8b: i64 = s_append(&mut page, "</span>");
         }
         if string_len(&eg) == 0 {
           let r8: i64 = s_append(&mut page, "><span class=\"inline-flex items-center gap-1 rounded-full border border-pine-100 bg-[#fdf0d5] px-[11px] py-0.5 text-[12.5px] font-bold text-[#8a5a00] dark:border-pine-800 dark:bg-[#3a2c07] dark:text-[#ffd27a]\">unsigned</span>");
@@ -1679,20 +2636,71 @@ fn main() -> i64 {
       ei3 = ei3 + 1;
     }
     let p26: i64 = s_append(&mut page, "</tbody></table></div></section>");
-    let rd0: String = s_join3(&root, "/", &nm);
-    let rd1: String = s_join3(&rd0, "/", &vr);
-    let rd2: String = s_cat(&rd1, "/README.md");
-    if exists(&rd2) {
-      let readme: String = read_file_new(&rd2);
-      let mut excerpt: String = string_new();
-      let xi: i64 = string_init(&mut excerpt);
-      let mut cap: i64 = string_len(&readme);
-      if cap > 2500 { cap = 2500; }
-      let xa: bool = string_append_range(&mut excerpt, &readme, 0, cap);
-      let p27: i64 = s_append(&mut page, "<section class=\"mb-[22px] rounded-2xl border border-pine-100 bg-white p-5 shadow-card dark:border-pine-800 dark:bg-pine-900\"><h2 class=\"m-0 mb-3.5 text-xl font-bold\">README (excerpt)</h2><pre class=\"m-0 max-h-[460px] overflow-auto rounded-xl bg-term p-4 font-mono text-[13.5px] leading-[1.65] break-words whitespace-pre-wrap text-termtext\">");
-      let p28: i64 = html_escape(&mut page, &excerpt);
-      let p29: i64 = s_append(&mut page, "</pre></section>");
+    // Dependencies + reverse dependencies tab.
+    let dp0: i64 = s_append(&mut page, "<section class=\"mb-[22px] rounded-2xl border border-pine-100 bg-white p-5 shadow-card dark:border-pine-800 dark:bg-pine-900\" id=\"tab-dependencies\" role=\"tabpanel\" style=\"display:none\"><h2 class=\"m-0 mb-3.5 inline-flex items-center gap-2 text-xl font-bold\">");
+    let dp_ic: String = icon("layers");
+    let dp0b: i64 = s_append2(&mut page, &dp_ic);
+    let dp0c: i64 = s_append(&mut page, "Dependencies</h2>");
+    let mut dep_parts: StrList = v_new();
+    let dep_m: i64 = split_csv(&depsp, &mut dep_parts);
+    if v_len(&dep_parts) == 0 {
+      let dp1: i64 = s_append(&mut page, "<p class=\"m-0 text-pine-600 dark:text-pine-300\">No dependencies declared in pirbaba.toml for this version.</p>");
     }
+    if v_len(&dep_parts) > 0 {
+      let dp1: i64 = s_append(&mut page, "<ul class=\"m-0 grid gap-2 p-0\" style=\"list-style:none\">");
+      let mut dp_i: i64 = 0;
+      while dp_i < v_len(&dep_parts) {
+        let dep: String = v_get(&mut dep_parts, dp_i);
+        let dep_t: String = s_trim(&dep);
+        let dp2: i64 = s_append(&mut page, "<li class=\"flex items-center gap-2.5 rounded-xl border border-pine-100 px-3.5 py-2.5 dark:border-pine-800\">");
+        let dp_ic2: String = icon("box");
+        let dp2b: i64 = s_append2(&mut page, &dp_ic2);
+        if v_contains(&mut l_name, &dep_t) {
+          let dp3: i64 = s_append(&mut page, "<a class=\"font-bold\" href=\"");
+          let dp4: i64 = html_escape(&mut page, &dep_t);
+          let dp5: i64 = s_append(&mut page, ".html\">");
+          let dp6: i64 = html_escape(&mut page, &dep_t);
+          let dp7: i64 = s_append(&mut page, "</a>");
+        }
+        if v_contains(&mut l_name, &dep_t) == false {
+          let dp3: i64 = s_append(&mut page, "<span class=\"font-bold\">");
+          let dp4: i64 = html_escape(&mut page, &dep_t);
+          let dp5: i64 = s_append(&mut page, "</span><span class=\"text-sm text-pine-600 dark:text-pine-300\">not in this registry</span>");
+        }
+        let dp8: i64 = s_append(&mut page, "</li>");
+        dp_i = dp_i + 1;
+      }
+      let dp9: i64 = s_append(&mut page, "</ul>");
+    }
+    let dp10: i64 = s_append(&mut page, "<h3 class=\"mt-6 mb-3 inline-flex items-center gap-2 text-lg font-bold\">");
+    let dp_ic3: String = icon("layers");
+    let dp10b: i64 = s_append2(&mut page, &dp_ic3);
+    let dp10c: i64 = s_append(&mut page, "Reverse dependencies</h3>");
+    let mut rdep_parts: StrList = v_new();
+    let rdep_m: i64 = split_csv(&rdepsp, &mut rdep_parts);
+    if v_len(&rdep_parts) == 0 {
+      let dp11: i64 = s_append(&mut page, "<p class=\"m-0 text-pine-600 dark:text-pine-300\">No package in this registry depends on ");
+      let dp11b: i64 = html_escape(&mut page, &nm);
+      let dp11c: i64 = s_append(&mut page, " yet.</p>");
+    }
+    if v_len(&rdep_parts) > 0 {
+      let dp11: i64 = s_append(&mut page, "<ul class=\"m-0 grid gap-2 p-0\" style=\"list-style:none\">");
+      let mut dp_j: i64 = 0;
+      while dp_j < v_len(&rdep_parts) {
+        let rdep: String = v_get(&mut rdep_parts, dp_j);
+        let dp12: i64 = s_append(&mut page, "<li class=\"flex items-center gap-2.5 rounded-xl border border-pine-100 px-3.5 py-2.5 dark:border-pine-800\">");
+        let dp_ic4: String = icon("box");
+        let dp12b: i64 = s_append2(&mut page, &dp_ic4);
+        let dp13: i64 = s_append(&mut page, "<a class=\"font-bold\" href=\"");
+        let dp14: i64 = html_escape(&mut page, &rdep);
+        let dp15: i64 = s_append(&mut page, ".html\">");
+        let dp16: i64 = html_escape(&mut page, &rdep);
+        let dp17: i64 = s_append(&mut page, "</a></li>");
+        dp_j = dp_j + 1;
+      }
+      let dp18: i64 = s_append(&mut page, "</ul>");
+    }
+    let dp19: i64 = s_append(&mut page, "</section>");
     let p30: i64 = s_append(&mut page, "</div><aside class=\"mb-[22px] rounded-2xl border border-pine-100 bg-white p-5 shadow-card dark:border-pine-800 dark:bg-pine-900\" aria-label=\"Package metadata\"><h2 class=\"m-0 mb-3.5 text-xl font-bold\">About</h2><dl class=\"m-0 grid gap-3\">");
     let p31: i64 = s_append(&mut page, "<div><dt class=\"text-[13px] font-bold tracking-[0.05em] text-pine-600 uppercase dark:text-pine-300\">Latest version</dt><dd class=\"m-0 mt-0.5 font-semibold break-words\">");
     let p32: i64 = html_escape(&mut page, &vr);
@@ -1706,12 +2714,86 @@ fn main() -> i64 {
     }
     let p39: i64 = s_append(&mut page, "<div><dt class=\"text-[13px] font-bold tracking-[0.05em] text-pine-600 uppercase dark:text-pine-300\">Owners · <span lang=\"bn\">মালিক</span></dt><dd class=\"m-0 mt-0.5 font-semibold break-words\">");
     if string_len(&oc) > 0 {
+      let p40a: i64 = s_append(&mut page, "<span class=\"inline-flex items-center gap-2\"><span class=\"inline-flex h-7 w-7 items-center justify-center rounded-full bg-brand text-xs font-extrabold text-white\" aria-hidden=\"true\">");
+      let ini2: String = initials(&oc);
+      let p40b: i64 = html_escape(&mut page, &ini2);
+      let p40c: i64 = s_append(&mut page, "</span>");
       let p40: i64 = html_escape(&mut page, &oc);
+      let p40d: i64 = s_append(&mut page, "</span>");
     }
     if string_len(&oc) == 0 {
       let p40: i64 = s_append(&mut page, "— not listed");
     }
-    let p41: i64 = s_append(&mut page, "</dd></div><div><dt class=\"text-[13px] font-bold tracking-[0.05em] text-pine-600 uppercase dark:text-pine-300\">Registry files</dt><dd class=\"m-0 mt-0.5 font-semibold break-words\"><a href=\"../index/");
+    let p40e: i64 = s_append(&mut page, "</dd></div>");
+    // Keywords / categories chips
+    let mut kwp_parts: StrList = v_new();
+    let kwp_m: i64 = split_csv(&kwp, &mut kwp_parts);
+    if v_len(&kwp_parts) > 0 {
+      let mk0: i64 = s_append(&mut page, "<div><dt class=\"text-[13px] font-bold tracking-[0.05em] text-pine-600 uppercase dark:text-pine-300\">Keywords</dt><dd class=\"m-0 mt-1.5 flex flex-wrap gap-1.5\">");
+      let mut mk_i: i64 = 0;
+      while mk_i < v_len(&kwp_parts) {
+        let kw_one0: String = v_get(&mut kwp_parts, mk_i);
+        let kw_one: String = s_trim(&kw_one0);
+        let mk1: i64 = s_append(&mut page, "<a class=\"inline-flex items-center gap-1 rounded-md bg-pine-50 px-2 py-0.5 text-xs font-semibold text-pine-600 no-underline hover:no-underline dark:bg-pine-800 dark:text-pine-300\" href=\"../index.html#packages\">");
+        let mk_ic: String = icon("tag");
+        let mk1b: i64 = s_append2(&mut page, &mk_ic);
+        let mk2: i64 = html_escape(&mut page, &kw_one);
+        let mk3: i64 = s_append(&mut page, "</a>");
+        mk_i = mk_i + 1;
+      }
+      let mk9: i64 = s_append(&mut page, "</dd></div>");
+    }
+    let mut cat_parts: StrList = v_new();
+    let cat_m: i64 = split_csv(&catp, &mut cat_parts);
+    if v_len(&cat_parts) > 0 {
+      let mc0: i64 = s_append(&mut page, "<div><dt class=\"text-[13px] font-bold tracking-[0.05em] text-pine-600 uppercase dark:text-pine-300\">Categories</dt><dd class=\"m-0 mt-1.5 flex flex-wrap gap-1.5\">");
+      let mut mc_i: i64 = 0;
+      while mc_i < v_len(&cat_parts) {
+        let cat_one0: String = v_get(&mut cat_parts, mc_i);
+        let cat_one: String = s_trim(&cat_one0);
+        let mc1: i64 = s_append(&mut page, "<span class=\"inline-flex items-center gap-1 rounded-md bg-pine-50 px-2 py-0.5 text-xs font-semibold text-pine-600 dark:bg-pine-800 dark:text-pine-300\">");
+        let mc_ic: String = icon("layers");
+        let mc1b: i64 = s_append2(&mut page, &mc_ic);
+        let mc2: i64 = html_escape(&mut page, &cat_one);
+        let mc3: i64 = s_append(&mut page, "</span>");
+        mc_i = mc_i + 1;
+      }
+      let mc9: i64 = s_append(&mut page, "</dd></div>");
+    }
+    // Links: repository / homepage / documentation
+    let mut has_links: i64 = 0;
+    if string_len(&repop) > 0 { has_links = 1; }
+    if string_len(&homep) > 0 { has_links = 1; }
+    if string_len(&docsp) > 0 { has_links = 1; }
+    if has_links == 1 {
+      let ml0: i64 = s_append(&mut page, "<div><dt class=\"text-[13px] font-bold tracking-[0.05em] text-pine-600 uppercase dark:text-pine-300\">Links</dt><dd class=\"m-0 mt-1.5 grid gap-1.5 font-semibold\">");
+      if string_len(&repop) > 0 {
+        let ml1: i64 = s_append(&mut page, "<a class=\"inline-flex items-center gap-2\" href=\"");
+        let ml2: i64 = html_escape(&mut page, &repop);
+        let ml3: i64 = s_append(&mut page, "\">");
+        let ml_ic: String = icon("code");
+        let ml3b: i64 = s_append2(&mut page, &ml_ic);
+        let ml4: i64 = s_append(&mut page, "Repository</a>");
+      }
+      if string_len(&homep) > 0 {
+        let ml1: i64 = s_append(&mut page, "<a class=\"inline-flex items-center gap-2\" href=\"");
+        let ml2: i64 = html_escape(&mut page, &homep);
+        let ml3: i64 = s_append(&mut page, "\">");
+        let ml_ic: String = icon("home");
+        let ml3b: i64 = s_append2(&mut page, &ml_ic);
+        let ml4: i64 = s_append(&mut page, "Homepage</a>");
+      }
+      if string_len(&docsp) > 0 {
+        let ml1: i64 = s_append(&mut page, "<a class=\"inline-flex items-center gap-2\" href=\"");
+        let ml2: i64 = html_escape(&mut page, &docsp);
+        let ml3: i64 = s_append(&mut page, "\">");
+        let ml_ic: String = icon("book");
+        let ml3b: i64 = s_append2(&mut page, &ml_ic);
+        let ml4: i64 = s_append(&mut page, "Documentation</a>");
+      }
+      let ml9: i64 = s_append(&mut page, "</dd></div>");
+    }
+    let p41: i64 = s_append(&mut page, "<div><dt class=\"text-[13px] font-bold tracking-[0.05em] text-pine-600 uppercase dark:text-pine-300\">Registry files</dt><dd class=\"m-0 mt-0.5 font-semibold break-words\"><a href=\"../index/");
     let p42: i64 = html_escape(&mut page, &nm);
     let p43: i64 = s_append(&mut page, "\">index</a> · <a href=\"../owners/");
     let p44: i64 = html_escape(&mut page, &nm);
@@ -1736,8 +2818,8 @@ fn main() -> i64 {
   let nf2: i64 = s_append2(&mut nf, &css);
   let nf3: i64 = s_append(&mut nf, "</head><body class=\"bg-[#f3f7f4] font-sans text-pine-950 antialiased dark:bg-[#07130e] dark:text-pine-50\"><header class=\"sticky top-0 z-50 border-b border-pine-100 bg-white/85 backdrop-blur-md dark:border-pine-800 dark:bg-pine-950/85 print:hidden\"><div class=\"mx-auto flex max-w-[1120px] items-center gap-3.5 px-5 py-2.5 max-[640px]:gap-2 max-[640px]:px-3.5 max-[640px]:py-2\"><a class=\"flex items-center gap-2.5 text-lg font-extrabold text-pine-950 no-underline hover:no-underline dark:text-pine-50 max-[640px]:text-base max-[640px]:whitespace-nowrap\" href=\"/pirbaba-registry/index.html\">");
   let nf4: i64 = s_append2(&mut nf, &logo);
-  let nf5: i64 = s_append(&mut nf, "<span>Pirbaba Registry</span></a><nav class=\"ml-auto flex items-center gap-1\" aria-label=\"Main\"><a class=\"rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"/pirbaba-registry/index.html#packages\">Packages</a><button class=\"cursor-pointer rounded-lg border border-pine-200 bg-white px-3 py-2 font-semibold whitespace-nowrap text-pine-950 hover:bg-pine-50 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50 dark:hover:bg-pine-800 max-[640px]:px-2 max-[640px]:py-1.5 print:hidden\" type=\"button\" onclick=\"toggleTheme()\" aria-label=\"Toggle dark mode\">◐ Theme</button></nav></div></header>");
-  let nf6: i64 = s_append(&mut nf, "<main class=\"mx-auto max-w-[1120px] px-5 pt-[30px] pb-11 max-[640px]:px-4 max-[640px]:pt-[22px] max-[640px]:pb-9\"><div class=\"block rounded-2xl border-[1.5px] border-dashed border-pine-200 bg-white px-5 py-[52px] text-center text-pine-600 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-300\"><strong class=\"mb-1.5 block text-[19px] text-pine-950 dark:text-pine-50\">404 — page not found · <span lang=\"bn\">পেজ পাওয়া যায়নি</span></strong>The package or page you asked for is not in this registry.<br><br><a href=\"/pirbaba-registry/index.html#packages\">Browse all packages →</a></div></main>");
+  let nf5: i64 = s_append(&mut nf, "<span>Pirbaba Registry</span></a><nav class=\"ml-auto flex items-center gap-1\" aria-label=\"Main\"><a class=\"rounded-lg px-3 py-2 font-semibold text-pine-600 no-underline hover:bg-pine-50 hover:text-pine-950 hover:no-underline dark:text-pine-300 dark:hover:bg-pine-800 dark:hover:text-pine-50 max-[640px]:px-[7px]\" href=\"/pirbaba-registry/index.html#packages\">Packages</a><button class=\"cursor-pointer rounded-lg border border-pine-200 bg-white px-3 py-2 font-semibold whitespace-nowrap text-pine-950 hover:bg-pine-50 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-50 dark:hover:bg-pine-800 max-[640px]:px-2 max-[640px]:py-1.5 print:hidden\" type=\"button\" onclick=\"toggleTheme()\" aria-label=\"Toggle dark mode\"><svg class=\"inline-block h-4 w-4 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z\"/></svg> Theme</button></nav></div></header>");
+  let nf6: i64 = s_append(&mut nf, "<main class=\"mx-auto max-w-[1120px] px-5 pt-[30px] pb-11 max-[640px]:px-4 max-[640px]:pt-[22px] max-[640px]:pb-9\"><div class=\"block rounded-2xl border-[1.5px] border-dashed border-pine-200 bg-white px-5 py-[52px] text-center text-pine-600 dark:border-pine-800 dark:bg-pine-900 dark:text-pine-300\"><strong class=\"mb-1.5 block text-[19px] text-pine-950 dark:text-pine-50\">404 — page not found · <span lang=\"bn\">পেজ পাওয়া যায়নি</span></strong>The package or page you asked for is not in this registry.<br><br><a href=\"/pirbaba-registry/index.html#packages\">Browse all packages <svg class=\"inline-block h-4 w-4 shrink-0\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12h15M13 6l6 6-6 6\"/></svg></a></div></main>");
   let nf7: i64 = s_append2(&mut nf, &js);
   let nf8: i64 = s_append(&mut nf, "</body></html>\n");
   let nf_p: String = s_cat(&root, "/404.html");

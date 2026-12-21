@@ -1,0 +1,5 @@
+keywords = ["gui", "window", "macos", "cocoa", "desktop"]
+categories = ["gui", "platform"]
+repository = "https://github.com/Pirbaba-lang/pirbaba-gui"
+homepage = "https://pirbaba-lang.github.io/pirbaba-registry/p/gui_cocoa.html"
+documentation = "https://github.com/Pirbaba-lang/pirbaba-gui#readme"

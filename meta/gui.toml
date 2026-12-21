@@ -1,0 +1,8 @@
+# Registry-side metadata enrichment (depth19). Source of truth
+# for keywords/categories/links until package manifests carry
+# them; manifest fields of the same name are used as fallback.
+keywords = ["gui", "window", "wayland", "x11", "widgets", "bangla", "shaping", "chart"]
+categories = ["gui", "graphics"]
+repository = "https://github.com/Pirbaba-lang/pirbaba-gui"
+homepage = "https://pirbaba-lang.github.io/pirbaba-registry/p/gui.html"
+documentation = "https://github.com/Pirbaba-lang/pirbaba-gui#readme"
