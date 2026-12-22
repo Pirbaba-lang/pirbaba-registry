@@ -1,0 +1,87 @@
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+byabohar clap;
+byabohar generated;
+// Typed struct form generated from schema.toml (Step 3 B),
+// consumed through the generated accessors (Step 4 B): the
+// same greet_args_<field> getters work flat or chunked.
+kaj mul() -> songkhya {
+  dhoro bodlano args: GreetArgs = greet_parse();
+  // Step 11: nested dispatch (greet add remote <url>).
+  jodi greet_args_add_remote_present(&args) {
+    dhoro bodlano url: nijlekha = nijlekha_notun();
+    dhoro us: songkhya = nijlekha_shuru(&bodlano url);
+    dhoro got_url: bul = greet_args_add_remote_url(&args, &bodlano url);
+    dhoro a: songkhya = chhapao("add remote ");
+    dhoro b: songkhya = nijlekha_chhapao(&url);
+    jodi greet_args_add_remote_force(&args) {
+      dhoro f: songkhya = chhapao(" (forced)");
+    }
+    dhoro d: songkhya = chhapao_line("");
+    ferot 0;
+  }
+  jodi greet_args_add_present(&args) {
+    dhoro bodlano file: nijlekha = nijlekha_notun();
+    dhoro fs: songkhya = nijlekha_shuru(&bodlano file);
+    dhoro got: bul = greet_args_add_file(&args, &bodlano file);
+    dhoro a: songkhya = chhapao("add ");
+    dhoro b: songkhya = nijlekha_chhapao(&file);
+    dhoro d: songkhya = chhapao_line("");
+    ferot 0;
+  }
+  jodi greet_args_debug(&args) {
+    dhoro d: songkhya = bhul_chhapao_line("debug: on");
+  }
+  dhoro bodlano name: nijlekha = nijlekha_notun();
+  dhoro ns: songkhya = nijlekha_shuru(&bodlano name);
+  dhoro got_name: bul = greet_args_name(&args, &bodlano name);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < greet_args_count(&args) {
+    dhoro a: songkhya = chhapao("Hello ");
+    dhoro b: songkhya = nijlekha_chhapao(&name);
+    dhoro e: songkhya = chhapao_line("!");
+    i = i + 1;
+  }
+  dhoro bodlano tag: vektor<nijlekha> = vektor_notun::<nijlekha>();
+  dhoro tag_s: songkhya = vektor_shuru(&bodlano tag);
+  dhoro n_tag: songkhya = greet_args_tag(&args, &bodlano tag);
+  dhoro bodlano item: nijlekha = nijlekha_notun();
+  dhoro item_s: songkhya = nijlekha_shuru(&bodlano item);
+  dhoro bodlano ti: songkhya = 0;
+  jotokkhon clap_vec_str_copy(&tag, ti, &bodlano item) {
+    dhoro a: songkhya = chhapao("tag: ");
+    dhoro b: songkhya = nijlekha_chhapao(&item);
+    dhoro c: songkhya = chhapao_line("");
+    dhoro r: songkhya = nijlekha_shuru(&bodlano item);
+    ti = ti + 1;
+  }
+  // Step 5 B: value_enum + os_string fields via accessors,
+  // then the String twin (greet_args_to_en + en getter).
+  dhoro bodlano mode: nijlekha = nijlekha_notun();
+  dhoro mode_s: songkhya = nijlekha_shuru(&bodlano mode);
+  dhoro got_mode: bul = greet_args_mode(&args, &bodlano mode);
+  dhoro ma: songkhya = chhapao("mode: ");
+  dhoro mb: songkhya = nijlekha_chhapao(&mode);
+  dhoro mc: songkhya = chhapao_line("");
+  dhoro bodlano out_file: nijlekha = nijlekha_notun();
+  dhoro out_s: songkhya = nijlekha_shuru(&bodlano out_file);
+  dhoro got_out: bul = greet_args_out_file(&args, &bodlano out_file);
+  dhoro oa: songkhya = chhapao("output: ");
+  dhoro ob: songkhya = nijlekha_chhapao(&out_file);
+  dhoro oc: songkhya = chhapao_line("");
+  dhoro bodlano en: GreetArgsEn = greet_args_en_new();
+  dhoro cv: bul = greet_args_to_en(&args, &bodlano en);
+  dhoro bodlano en_name: String = string_new();
+  dhoro got_en: bul = greet_args_en_name(&en, &bodlano en_name);
+  dhoro ea: songkhya = chhapao("en name: ");
+  dhoro eb: songkhya = print_string(&en_name);
+  dhoro ec: songkhya = chhapao_line("");
+  ferot 0;
+}

@@ -1,4 +1,4 @@
-clap 0.14.0 0 clap 4 CLI argument parser clone in Pirbaba; trilingual API
+clap 0.15.0 0 clap 4 CLI argument parser clone in Pirbaba; trilingual API
 gui 0.14.3 0 Pirbaba GUI library: native X11/Wayland window, renderer, widgets, Bangla shaping; trilingual API
 gui_cocoa 0.14.3 0 Pirbaba GUI macOS (Cocoa) window backend, subset target
 gui_win32 0.14.3 0 Pirbaba GUI Windows (Win32) window backend, subset target
