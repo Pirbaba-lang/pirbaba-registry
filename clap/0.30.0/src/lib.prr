@@ -1,0 +1,64 @@
+// pirbaba-clap — clap 4 builder-API clone in Pirbaba (Banglish source).
+// Behaviour / API-shape copy of clap-rs/clap (MIT OR Apache-2.0);
+// no Rust source copied. Step 1: core builder API. Step 2: validation
+// depth, typed values, introspection, completions, man pages, polish
+// parity (aliases/global/env/infer/styling/wrapping), full English +
+// Bangla out-param surface. Step 3: exactness pass, derive growth
+// (Pirbaba codegen tool + generated struct form), remaining builder
+// surface (mut_arg/default_value_if/last/trailing/external/multicall/
+// Styles/dynamic completions/debug asserts), Unicode display width,
+// release hygiene 0.3.0. Step 4: completion/man byte-exactness,
+// derive chunked structs, exactness residue (long-help format,
+// validation ordering), OsString/ValueEnum/macros, sequence-width
+// decision, release hygiene 0.4.0 (see docs/PARITY.md).
+// See docs/PARITY.md for what is DONE / PARTIAL / MISSING and
+// docs/PIRBABA_PROBLEMS.md for compiler problems hit (CL1...).
+//
+// Design: Command / Arg / ArgMatches / ClapError are handle structs
+// (one songkhya = address of a word buffer), the pirbaba-gui pattern.
+// Builder methods mutate the handle and return a copy of the handle,
+// so clap-style chaining works: Command::notun("demo").version("1").
+// English method names mirror clap; Banglish + Bangla aliases cover
+// the main entry points (1:1:1 law). Type names stay clap's
+// (Command/Arg/ArgMatches) because Pirbaba has no type alias (CL1).
+// Step 7 D (CL36 headroom): lean std imports. `byabohar std;`
+// splices every std module, including net/thread/http/json/map/
+// regex/box impl methods (~30) this library never uses, which
+// put consumers exactly at the ~512 impl-method cap (headroom
+// zero: a consumer adding one own method failed to build).
+// Importing only the modules used below regains ~45 methods of
+// headroom for consumers who also import lean (see README
+// "Method-cap budget"). Consumers importing full std keep the
+// old budget; nothing here removes a symbol clap itself used.
+byabohar alloc;
+byabohar io;
+byabohar vec;
+byabohar string;
+byabohar unicode;
+byabohar file;
+byabohar fs;
+byabohar env;
+byabohar process;
+
+// ---- module layout (CL52) ----
+// The library body lives in src/clap/*.prr, spliced here in the
+// original single-file source order. Pirbaba 0.13.1 caps each
+// spliced module file at ~1 MiB (docs/PIRBABA_PROBLEMS.md CL52);
+// the former single src/lib.prr had ~8.8 KB of headroom left.
+// Splice imports are consumer-transparent: `byabohar clap;`
+// still brings in every public name, in the same order, with
+// the same behaviour. Order matters: an impl must precede its
+// callers, macros/consts register in order, and the few
+// cross-module forward calls are bridged by `ghoshona` (decl)
+// lines at the top of the calling module.
+byabohar clap::core;
+byabohar clap::builder;
+byabohar clap::render;
+byabohar clap::matches;
+byabohar clap::parse;
+byabohar clap::asserts;
+byabohar clap::entry;
+byabohar clap::man;
+byabohar clap::completions;
+byabohar clap::dynamic;
+byabohar clap::macros;
